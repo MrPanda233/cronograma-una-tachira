@@ -1,5 +1,5 @@
 // Piezas del panel: campos, botones, listas ordenables y confirmaciones en línea.
-import { createContext, useContext, useId, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { createContext, useContext, useId, useState, type ButtonHTMLAttributes, type ReactNode, type Ref } from 'react';
 import { ArrowDown, ArrowUp, Check as CheckIcon, ChevronDown, Loader2, Trash2, type LucideIcon } from 'lucide-react';
 import { COLOR_NAMES, type ColorName, type SiteContent } from '../../shared/content';
 import { COLOR_CLASSES } from '../lib/colors';
@@ -40,8 +40,10 @@ export function Button({
   children,
   className = '',
   small,
+  ref,
   ...rest
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
+  ref?: Ref<HTMLButtonElement>;
   tone?: Tone;
   Icon?: LucideIcon;
   busy?: boolean;
@@ -49,6 +51,7 @@ export function Button({
 }) {
   return (
     <button
+      ref={ref}
       type="button"
       {...rest}
       disabled={rest.disabled || busy}
@@ -312,7 +315,7 @@ export function Select({
   // Con placeholder se puede volver a "ninguno" (valor vacío), como en un select normal.
   const all = placeholder !== undefined ? [{ value: '', label: placeholder }, ...options] : options;
   return (
-    <div className={className}>
+    <div className={`min-w-0 ${className ?? ''}`}>
       <span id={`${id}-etiqueta`} className="mb-1 block text-sm font-bold text-slate-800">
         {label}
       </span>

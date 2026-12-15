@@ -1,6 +1,6 @@
 // Campo de fecha con calendario propio (el del navegador no se puede estilizar).
 // Guarda YYYY-MM-DD. Semana de lunes a domingo, en español, con "hoy" marcado.
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import { addDays, getCaracasDateKey } from '../lib/dates';
 import { inputClass } from './ui';
@@ -56,6 +56,21 @@ export function DateField({
   const box = useRef<HTMLDivElement>(null);
   const grid = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const pop = useRef<HTMLDivElement>(null);
+  const [shift, setShift] = useState(0);
+
+  // En pantallas angostas el calendario se corre a la izquierda para no salirse.
+  useLayoutEffect(() => {
+    if (!open || !pop.current || !box.current) return;
+    const field = box.current.getBoundingClientRect();
+    const width = pop.current.offsetWidth;
+    const screen = document.documentElement.clientWidth;
+    let x = 0;
+    if (field.left + width > screen - 8) x = screen - 8 - width - field.left;
+    if (field.left + x < 8) x = 8 - field.left;
+    setShift(x);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   const year = +focus.slice(0, 4);
   const month = +focus.slice(5, 7) - 1;
@@ -141,10 +156,12 @@ export function DateField({
 
         {open && (
           <div
+            ref={pop}
             role="dialog"
             aria-label={`Calendario: ${label}`}
             onKeyDown={keys}
-            className="date-pop absolute left-0 top-full z-50 mt-2 w-[19rem] max-w-[calc(100vw-2rem)] rounded-2xl bg-white p-3 shadow-[0_1px_2px_rgba(15,34,58,0.08),0_18px_40px_-12px_rgba(15,34,58,0.35)] ring-1 ring-slate-200"
+            style={{ left: shift }}
+            className="date-pop absolute top-full z-50 mt-2 w-[19rem] max-w-[calc(100vw-1rem)] rounded-2xl bg-white p-3 shadow-[0_1px_2px_rgba(15,34,58,0.08),0_18px_40px_-12px_rgba(15,34,58,0.35)] ring-1 ring-slate-200"
           >
             <div className="mb-2 flex items-center justify-between">
               <button

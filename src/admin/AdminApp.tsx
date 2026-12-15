@@ -13,6 +13,7 @@ import {
   Loader2,
   LogOut,
   Megaphone,
+  Menu,
   MessagesSquare,
   Save,
   Settings2,
@@ -20,6 +21,7 @@ import {
   Undo2,
   UserCog,
   Users,
+  X,
   type LucideIcon,
 } from 'lucide-react';
 import { PASSWORD_MIN, type AdminMe, type AdminUser } from '../../shared/admin';
@@ -27,6 +29,7 @@ import { ContentError, validateContent, type SiteContent } from '../../shared/co
 import { ApiError, api } from './api';
 import { Captcha, type CaptchaValue } from './Captcha';
 import { Clock } from './Greeting';
+import { EXPIRED_ELSEWHERE, SessionGuard } from './SessionGuard';
 import { Button, DraftContext, Text, type DraftApi } from './ui';
 
 const Overview = lazyPage(() => import('./sections/Overview'));
@@ -102,7 +105,7 @@ function FormError({ message }: { message: string }) {
   );
 }
 
-function Login({ onIn, onForgot }: { onIn: (user: AdminUser) => void; onForgot: () => void }) {
+function Login({ onIn, onForgot, notice }: { onIn: (user: AdminUser, note?: string) => void; onForgot: () => void; notice?: string }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [captcha, setCaptcha] = useState<CaptchaValue | null>(null);
@@ -114,11 +117,11 @@ function Login({ onIn, onForgot }: { onIn: (user: AdminUser) => void; onForgot: 
     setBusy(true);
     setError('');
     try {
-      const { user } = await api<{ user: AdminUser }>('login', {
+      const { user, closedOthers } = await api<{ user: AdminUser; closedOthers?: number }>('login', {
         method: 'POST',
         body: { username: username.trim(), password, ...captcha },
       });
-      onIn(user);
+      onIn(user, closedOthers ? 'Se cerró tu sesión en el otro dispositivo: solo puede haber una abierta.' : undefined);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo entrar.');
       setPassword('');
@@ -129,6 +132,14 @@ function Login({ onIn, onForgot }: { onIn: (user: AdminUser) => void; onForgot: 
   };
   return (
     <AuthShell title="Iniciar sesión">
+      {notice && (
+        <p
+          role="status"
+          className="mb-4 rounded-xl bg-amber-50 px-3 py-2.5 text-sm leading-relaxed text-amber-900 ring-1 ring-inset ring-amber-200"
+        >
+          {notice}
+        </p>
+      )}
       <form onSubmit={submit} className="space-y-4">
         <Text label="Usuario" value={username} onChange={setUsername} autoComplete="username" maxLength={32} />
         <Text label="Contraseña" type="password" value={password} onChange={setPassword} autoComplete="current-password" maxLength={200} />
@@ -284,7 +295,9 @@ function Toast({ toast }: { toast: ToastState }) {
   );
 }
 
-function Dashboard({ user, onOut }: { user: AdminUser; onOut: () => void }) {
+const RESCUE_KEY = 'panel-cambios-sin-guardar';
+
+function Dashboard({ user, onOut, note }: { user: AdminUser; onOut: (reason?: string) => void; note?: string }) {
   const [section, setSection] = useState<SectionId>(sectionFromHash);
   const [saved, setSaved] = useState<SiteContent | null>(null);
   const [draft, setDraft] = useState<SiteContent | null>(null);
@@ -301,12 +314,28 @@ function Dashboard({ user, onOut }: { user: AdminUser; onOut: () => void }) {
     toastTimer.current = window.setTimeout(() => setToast(null), 3200);
   }, []);
 
+  const dirtyRef = useRef<{ base: number; draft: SiteContent } | null>(null);
+
+  // Sesión cerrada (por inactividad, por entrar desde otro dispositivo o vencida): los cambios sin guardar
+  // quedan en este navegador y se recuperan al volver a entrar.
+  const expire = useCallback(
+    (reason = EXPIRED_ELSEWHERE) => {
+      if (dirtyRef.current) sessionStorage.setItem(RESCUE_KEY, JSON.stringify(dirtyRef.current));
+      onOut(reason);
+    },
+    [onOut],
+  );
+
+  useEffect(() => {
+    if (note) notify(note);
+  }, [note, notify]);
+
   const handleError = useCallback(
     (err: unknown) => {
-      if (err instanceof ApiError && err.status === 401) onOut();
+      if (err instanceof ApiError && err.status === 401) expire();
       else notify(err instanceof Error ? err.message : 'Algo falló.', 'error');
     },
-    [notify, onOut],
+    [notify, expire],
   );
 
   const load = useCallback(async () => {
@@ -317,11 +346,26 @@ function Dashboard({ user, onOut }: { user: AdminUser; onOut: () => void }) {
       setDraft(content);
       setConflict(false);
       setSaveError('');
+      const rescued = sessionStorage.getItem(RESCUE_KEY);
+      if (rescued) {
+        sessionStorage.removeItem(RESCUE_KEY);
+        try {
+          const { base, draft: old } = JSON.parse(rescued) as { base: number; draft: SiteContent };
+          if (base === content.version) {
+            setDraft(old);
+            notify('Recuperamos los cambios que no habías guardado. Revísalos y guarda.');
+          } else {
+            notify('Había cambios sin guardar, pero el contenido cambió mientras tanto y no se pudieron recuperar.', 'error');
+          }
+        } catch {
+          // Datos dañados: se descartan.
+        }
+      }
     } catch (err) {
-      if (err instanceof ApiError && err.status === 401) onOut();
+      if (err instanceof ApiError && err.status === 401) expire();
       else setLoadError(err instanceof Error ? err.message : 'No se pudo cargar el contenido.');
     }
-  }, [onOut]);
+  }, [expire, notify]);
 
   useEffect(() => {
     void load();
@@ -334,6 +378,9 @@ function Dashboard({ user, onOut }: { user: AdminUser; onOut: () => void }) {
   }, []);
 
   const dirty = useMemo(() => Boolean(saved && draft && JSON.stringify(saved) !== JSON.stringify(draft)), [saved, draft]);
+  useEffect(() => {
+    dirtyRef.current = dirty && saved && draft ? { base: saved.version, draft } : null;
+  }, [dirty, saved, draft]);
 
   // Aviso del navegador si se intenta cerrar con cambios sin guardar.
   useEffect(() => {
@@ -380,7 +427,7 @@ function Dashboard({ user, onOut }: { user: AdminUser; onOut: () => void }) {
       notify(`Guardado. Ya se ve en el sitio (versión ${content.version}).`);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
-        onOut();
+        expire();
         return;
       }
       if (err instanceof ApiError && err.status === 409) setConflict(true);
@@ -405,41 +452,144 @@ function Dashboard({ user, onOut }: { user: AdminUser; onOut: () => void }) {
   const draftApi: DraftApi | null = useMemo(() => (draft ? { draft, update, notify } : null), [draft, update, notify]);
   const current = SECTIONS.find(s => s.id === section)!;
 
-  const navButton = (s: (typeof SECTIONS)[number], compact: boolean) => {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const menuClose = useRef<HTMLButtonElement>(null);
+  const menuWasOpen = useRef(false);
+  // Al abrir: foco en cerrar y la página de fondo quieta. Al cerrar: el foco vuelve al botón del menú.
+  useEffect(() => {
+    if (menuOpen) {
+      menuWasOpen.current = true;
+      menuClose.current?.focus();
+      const before = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+      return () => {
+        document.body.style.overflow = before;
+      };
+    }
+    if (menuWasOpen.current) menuButton.current?.focus();
+  }, [menuOpen]);
+  // Si la pantalla crece hasta mostrar la barra lateral, el menú se cierra solo.
+  useEffect(() => {
+    const wide = window.matchMedia('(min-width: 1024px)');
+    const close = () => wide.matches && setMenuOpen(false);
+    wide.addEventListener('change', close);
+    return () => wide.removeEventListener('change', close);
+  }, []);
+
+  const navButton = (s: (typeof SECTIONS)[number]) => {
     const active = section === s.id;
     return (
       <button
         key={s.id}
         type="button"
-        onClick={() => go(s.id)}
+        onClick={() => {
+          go(s.id);
+          setMenuOpen(false);
+        }}
         aria-current={active ? 'page' : undefined}
-        className={
-          compact
-            ? `inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-bold ${active ? 'bg-brand-700 text-white' : 'text-slate-600 hover:bg-slate-100'}`
-            : `flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-bold transition-colors ${active ? 'bg-white text-brand-800 shadow-[0_1px_2px_rgba(15,34,58,0.08)] ring-1 ring-slate-200' : 'text-slate-600 hover:bg-white/70 hover:text-ink'}`
-        }
+        className={`flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-bold transition-colors ${active ? 'bg-white text-brand-800 shadow-[0_1px_2px_rgba(15,34,58,0.08)] ring-1 ring-slate-200' : 'text-slate-600 hover:bg-white/70 hover:text-ink'}`}
       >
-        <s.Icon
-          className={`h-4 w-4 shrink-0 ${!compact && active ? 'text-brand-700' : ''} ${!compact && !active ? 'text-slate-500' : ''}`}
-          aria-hidden="true"
-        />{' '}
-        {s.label}
+        <s.Icon className={`h-4 w-4 shrink-0 ${active ? 'text-brand-700' : 'text-slate-500'}`} aria-hidden="true" /> {s.label}
       </button>
     );
   };
 
+  const navGroups = (
+    <>
+      {(['', 'Contenido', 'Comunidad', 'Sistema'] as const).map(group => (
+        <div key={group || 'inicio'} className="mb-4">
+          {group && <p className="mb-1 px-3 text-xs font-bold text-slate-500">{group}</p>}
+          {SECTIONS.filter(s => s.group === group).map(s => navButton(s))}
+        </div>
+      ))}
+    </>
+  );
+
   return (
     <div className="min-h-screen bg-canvas font-sans text-ink antialiased">
       <Toast toast={toast} />
+      <SessionGuard onExpired={expire} />
+
+      {/* Teléfono y tableta: menú que se desliza desde la izquierda. */}
+      <div className={`fixed inset-0 z-[150] lg:hidden ${menuOpen ? '' : 'pointer-events-none'}`} aria-hidden={!menuOpen} inert={!menuOpen}>
+        <div
+          onClick={() => setMenuOpen(false)}
+          className={`absolute inset-0 bg-ink/40 transition-opacity duration-200 motion-reduce:transition-none ${menuOpen ? 'opacity-100' : 'opacity-0'}`}
+        />
+        <div
+          id="menu-panel"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Secciones del panel"
+          onKeyDown={e => e.key === 'Escape' && setMenuOpen(false)}
+          className={`absolute inset-y-0 left-0 flex w-[min(18rem,85vw)] flex-col bg-canvas shadow-[0_18px_40px_-12px_rgba(15,34,58,0.45)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${menuOpen ? 'translate-x-0' : '-translate-x-full'}`}
+        >
+          <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-white px-4">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-800 text-white">
+                <ShieldCheck className="h-[18px] w-[18px]" aria-hidden="true" />
+              </span>
+              <div className="min-w-0 leading-tight">
+                <p className="truncate text-sm font-extrabold">Panel de administración</p>
+                <p className="truncate text-xs text-slate-500">{user.name}</p>
+              </div>
+            </div>
+            <button
+              ref={menuClose}
+              type="button"
+              onClick={() => setMenuOpen(false)}
+              aria-label="Cerrar el menú"
+              className="-mr-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100"
+            >
+              <X className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>
+          <nav aria-label="Secciones" className="flex-1 overflow-y-auto overscroll-contain px-3 py-4">
+            {navGroups}
+          </nav>
+          <div className="flex shrink-0 gap-2 border-t border-slate-200 bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            <a
+              href="/"
+              target="_blank"
+              rel="noopener"
+              className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl text-sm font-bold text-brand-700 ring-1 ring-inset ring-slate-200 hover:bg-blue-50"
+            >
+              <ExternalLink className="h-4 w-4" aria-hidden="true" /> Ver sitio
+            </a>
+            <button
+              type="button"
+              onClick={() => void logout()}
+              className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl text-sm font-bold text-slate-700 ring-1 ring-inset ring-slate-200 hover:bg-slate-100"
+            >
+              <LogOut className="h-4 w-4" aria-hidden="true" /> Salir
+            </button>
+          </div>
+        </div>
+      </div>
 
       <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/85">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-2.5">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-800 text-white">
+            <button
+              ref={menuButton}
+              type="button"
+              onClick={() => setMenuOpen(true)}
+              aria-label="Abrir el menú de secciones"
+              aria-expanded={menuOpen}
+              aria-controls="menu-panel"
+              className="-ml-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-700 hover:bg-slate-100 lg:hidden"
+            >
+              <Menu className="h-5 w-5" aria-hidden="true" />
+            </button>
+            <span className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-800 text-white">
               <ShieldCheck className="h-[18px] w-[18px]" aria-hidden="true" />
             </span>
             <div className="min-w-0 leading-tight">
-              <p className="truncate text-sm font-extrabold">Panel de administración</p>
+              <p className="truncate text-sm font-extrabold">
+                <span className="lg:hidden">{current.label}</span>
+                <span className="hidden lg:inline">Panel de administración</span>
+              </p>
               <p className="truncate text-xs text-slate-500">{user.name}</p>
             </div>
           </div>
@@ -462,22 +612,11 @@ function Dashboard({ user, onOut }: { user: AdminUser; onOut: () => void }) {
             </button>
           </div>
         </div>
-        <nav
-          aria-label="Secciones del panel"
-          className="scrollbar-none flex gap-1 overflow-x-auto border-t border-slate-100 px-3 py-2 lg:hidden"
-        >
-          {SECTIONS.map(s => navButton(s, true))}
-        </nav>
       </header>
 
       <div className="mx-auto flex max-w-7xl gap-6 px-4 pb-36 pt-6 sm:px-6">
         <nav aria-label="Secciones del panel" className="sticky top-20 hidden h-fit w-56 shrink-0 lg:block">
-          {(['', 'Contenido', 'Comunidad', 'Sistema'] as const).map(group => (
-            <div key={group || 'inicio'} className="mb-4">
-              {group && <p className="mb-1 px-3 text-xs font-bold text-slate-500">{group}</p>}
-              {SECTIONS.filter(s => s.group === group).map(s => navButton(s, false))}
-            </div>
-          ))}
+          {navGroups}
         </nav>
 
         <main className="min-w-0 flex-1" aria-label={current.label}>
@@ -568,6 +707,8 @@ function Dashboard({ user, onOut }: { user: AdminUser; onOut: () => void }) {
 
 export default function AdminApp() {
   const [me, setMe] = useState<AdminMe | null>(null);
+  const [notice, setNotice] = useState<string | undefined>();
+  const [note, setNote] = useState<string | undefined>();
   const [error, setError] = useState('');
   const [forgot, setForgot] = useState(false);
 
@@ -598,14 +739,25 @@ export default function AdminApp() {
     );
   }
 
-  const signIn = (user: AdminUser) => {
+  const signIn = (user: AdminUser, welcome?: string) => {
     setForgot(false);
+    setNotice(undefined);
+    setNote(welcome);
     setMe({ ...me, hasAdmin: true, user });
   };
   if (!me.user) {
     if (!me.hasAdmin) return <Setup me={me} onIn={signIn} />;
     if (forgot) return <Setup me={me} onIn={signIn} onBack={() => setForgot(false)} />;
-    return <Login onIn={signIn} onForgot={() => setForgot(true)} />;
+    return <Login onIn={signIn} onForgot={() => setForgot(true)} notice={notice} />;
   }
-  return <Dashboard user={me.user} onOut={() => setMe({ ...me, user: null })} />;
+  return (
+    <Dashboard
+      user={me.user}
+      note={note}
+      onOut={reason => {
+        setNotice(reason);
+        setMe({ ...me, user: null });
+      }}
+    />
+  );
 }

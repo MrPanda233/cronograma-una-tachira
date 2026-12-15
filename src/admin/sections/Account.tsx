@@ -108,7 +108,7 @@ export default function Account({ onError, onOut }: { onError: (err: unknown) =>
 
         <Panel
           title="Sesiones abiertas"
-          description="Cada sesión dura 12 horas y se cierra sola tras 2 horas sin uso."
+          description="Solo puede haber una sesión abierta por cuenta: entrar en otro dispositivo cierra esta. Dura hasta 8 horas y se cierra sola tras 30 minutos sin uso."
           actions={
             sessions && sessions.length > 1 ? (
               <Button small onClick={() => void closeOthers()}>

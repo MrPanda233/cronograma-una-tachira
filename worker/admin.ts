@@ -44,8 +44,10 @@ import {
 } from './http';
 
 const ITERATIONS = 100_000; // el máximo que permite Cloudflare Workers
-const SESSION_TTL = 12 * HOUR;
-const SESSION_IDLE = 2 * HOUR;
+// Sesión: vence a las 8 h aunque se use, y a los 30 min sin uso. Una sola por cuenta: entrar en un
+// dispositivo cierra la sesión de esa cuenta en los demás.
+const SESSION_TTL = 8 * HOUR;
+const SESSION_IDLE = 30 * MINUTE;
 const COOKIE = 'adm';
 const DOOR_COOKIE = 'puerta';
 const DOOR_DAYS = 400;
@@ -157,6 +159,7 @@ async function createSession(request: Request, env: Env, username: string, ipHas
     .replace(/\//g, '_')
     .replace(/=+$/, '');
   const now = Date.now();
+  const closed = await env.DB.prepare(`DELETE FROM admin_sessions WHERE username = ?`).bind(username).run();
   await env.DB.prepare(
     `INSERT INTO admin_sessions (token_hash, username, created_at, expires_at, last_seen, ip_hash, agent) VALUES (?, ?, ?, ?, ?, ?, ?)`,
   )
@@ -165,7 +168,7 @@ async function createSession(request: Request, env: Env, username: string, ipHas
   await env.DB.prepare(`DELETE FROM admin_sessions WHERE expires_at < ? OR last_seen < ?`)
     .bind(now, now - SESSION_IDLE)
     .run();
-  return cookieHeader(request, token, SESSION_TTL / 1000);
+  return { cookie: cookieHeader(request, token, SESSION_TTL / 1000), closedOthers: closed.meta.changes };
 }
 
 async function readSession(request: Request, env: Env): Promise<Session | null> {
@@ -183,7 +186,7 @@ async function readSession(request: Request, env: Env): Promise<Session | null> 
     await env.DB.prepare(`DELETE FROM admin_sessions WHERE token_hash = ?`).bind(tokenHash).run();
     return null;
   }
-  if (now - row.last_seen > 5 * MINUTE) {
+  if (now - row.last_seen > MINUTE) {
     await env.DB.prepare(`UPDATE admin_sessions SET last_seen = ? WHERE token_hash = ?`).bind(now, tokenHash).run();
   }
   return { user: { username: row.username, name: row.name }, tokenHash };
@@ -311,9 +314,10 @@ async function login(request: Request, env: Env, key: CryptoKey) {
   await recordAttempt(env, ipHash, 'login', ok);
   if (!ok || !row) return fail('Usuario o contraseña incorrectos.', 401);
 
-  const cookie = await createSession(request, env, row.username, ipHash);
-  await log(env, row.username, 'Inició sesión', describeDevice(request.headers.get('User-Agent') ?? ''));
-  const response = json({ user: { username: row.username, name: row.name } });
+  const { cookie, closedOthers } = await createSession(request, env, row.username, ipHash);
+  const device = describeDevice(request.headers.get('User-Agent') ?? '');
+  await log(env, row.username, 'Inició sesión', closedOthers ? `${device}. Se cerró la sesión abierta en otro dispositivo.` : device);
+  const response = json({ user: { username: row.username, name: row.name }, closedOthers });
   response.headers.append('Set-Cookie', cookie);
   return response;
 }
@@ -354,7 +358,7 @@ async function setup(request: Request, env: Env, key: CryptoKey) {
     env.DB.prepare(`DELETE FROM admin_sessions WHERE username = ?`).bind(username),
   ]);
   await log(env, username, existed ? 'Recuperó la cuenta con el código de instalación' : 'Creó la cuenta de administrador');
-  const cookie = await createSession(request, env, username, ipHash);
+  const { cookie } = await createSession(request, env, username, ipHash);
   const response = json({ user: { username, name } }, 201);
   response.headers.append('Set-Cookie', cookie);
   return response;
