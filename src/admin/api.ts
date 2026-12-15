@@ -1,7 +1,11 @@
 // Llamadas al servidor del panel. La cookie de sesión viaja sola (HttpOnly); JavaScript nunca la ve.
 
 export class ApiError extends Error {
-  constructor(message: string, readonly status: number, readonly data?: Record<string, unknown>) {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly data?: Record<string, unknown>,
+  ) {
     super(message);
   }
 }
@@ -10,9 +14,10 @@ export async function api<T>(path: string, options: { method?: string; body?: un
   const response = await fetch(`/api/admin/${path}`, {
     method: options.method ?? 'GET',
     credentials: 'same-origin',
-    headers: options.body !== undefined || (options.method && options.method !== 'GET')
-      ? { 'content-type': 'application/json', accept: 'application/json' }
-      : { accept: 'application/json' },
+    headers:
+      options.body !== undefined || (options.method && options.method !== 'GET')
+        ? { 'content-type': 'application/json', accept: 'application/json' }
+        : { accept: 'application/json' },
     body: options.body !== undefined ? JSON.stringify(options.body) : options.method && options.method !== 'GET' ? '{}' : undefined,
   }).catch(() => {
     throw new ApiError('Sin conexión. Revisa tu internet e intenta de nuevo.', 0);
@@ -25,7 +30,14 @@ export async function api<T>(path: string, options: { method?: string; body?: un
 }
 
 export const dateTime = (ms: number) =>
-  new Intl.DateTimeFormat('es-VE', { timeZone: 'America/Caracas', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }).format(ms);
+  new Intl.DateTimeFormat('es-VE', {
+    timeZone: 'America/Caracas',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(ms);
 
 export const relative = (ms: number) => {
   const diff = Date.now() - ms;

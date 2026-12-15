@@ -2,7 +2,16 @@
 // y se actualiza con la versión del servidor, que es la que edita el administrador.
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { DEFAULT_CONTENT } from '../../shared/default-content';
-import { findPerson, findSubject, isoWeek, activeSubjects, type Career, type Evaluation, type Person, type SiteContent } from '../../shared/content';
+import {
+  findPerson,
+  findSubject,
+  isoWeek,
+  activeSubjects,
+  type Career,
+  type Evaluation,
+  type Person,
+  type SiteContent,
+} from '../../shared/content';
 import { COLOR_CLASSES, DEFAULT_COLOR } from '../lib/colors';
 import { addDays } from '../lib/dates';
 
@@ -33,20 +42,22 @@ export interface ContentApi {
 export function buildApi(content: SiteContent): ContentApi {
   const tspDays = Math.ceil(content.lapso.tspHours / 24);
   // Las entregas ocultas no salen en el sitio, pero cuentan como fechas cargadas.
-  const evaluations = content.evaluations.filter(e => !e.hidden).map((e): EvalView => {
-    const subject = findSubject(content, e.code, e.careers);
-    const advisor = findPerson(content.advisors, subject?.advisor);
-    return {
-      ...e,
-      dateStr: e.date,
-      due: e.kind === 'TSP' ? addDays(e.date, tspDays) : e.date,
-      subject: subject?.name ?? e.code,
-      advisor: advisor?.name ?? 'Asesor por confirmar',
-      email: advisor?.email ?? '',
-      week: `Sem. ${isoWeek(e.date)}`,
-      byLink: Boolean(subject?.byLink),
-    };
-  });
+  const evaluations = content.evaluations
+    .filter(e => !e.hidden)
+    .map((e): EvalView => {
+      const subject = findSubject(content, e.code, e.careers);
+      const advisor = findPerson(content.advisors, subject?.advisor);
+      return {
+        ...e,
+        dateStr: e.date,
+        due: e.kind === 'TSP' ? addDays(e.date, tspDays) : e.date,
+        subject: subject?.name ?? e.code,
+        advisor: advisor?.name ?? 'Asesor por confirmar',
+        email: advisor?.email ?? '',
+        week: `Sem. ${isoWeek(e.date)}`,
+        byLink: Boolean(subject?.byLink),
+      };
+    });
 
   // Asignaturas del semestre en curso que todavía no tienen ninguna fecha cargada.
   const missing = content.careers.flatMap(c =>

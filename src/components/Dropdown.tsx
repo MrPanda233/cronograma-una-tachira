@@ -11,7 +11,17 @@ type Place = { left: number; top: number; width: number; up: boolean; maxHeight:
 
 const MAX = 320;
 
-export function Dropdown({ value, options, onChange, placeholder = 'Elegir', label, labelledBy, id, className = '', triggerClassName = '' }: {
+export function Dropdown({
+  value,
+  options,
+  onChange,
+  placeholder = 'Elegir',
+  label,
+  labelledBy,
+  id,
+  className = '',
+  triggerClassName = '',
+}: {
   value: string;
   options: DropdownOption[];
   onChange: (value: string) => void;
@@ -73,24 +83,51 @@ export function Dropdown({ value, options, onChange, placeholder = 'Elegir', lab
   }, [shown, active]);
 
   const show = () => {
-    setActive(Math.max(0, options.findIndex(o => o.value === value)));
+    setActive(
+      Math.max(
+        0,
+        options.findIndex(o => o.value === value),
+      ),
+    );
     setOpen(true);
   };
-  const close = () => { setOpen(false); trigger.current?.focus(); };
-  const choose = (i: number) => { const o = options[i]; if (o) onChange(o.value); close(); };
+  const close = () => {
+    setOpen(false);
+    trigger.current?.focus();
+  };
+  const choose = (i: number) => {
+    const o = options[i];
+    if (o) onChange(o.value);
+    close();
+  };
 
   const onTriggerKey = (e: KeyboardEvent) => {
-    if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(e.key)) { e.preventDefault(); show(); }
+    if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(e.key)) {
+      e.preventDefault();
+      show();
+    }
   };
   const onListKey = (e: KeyboardEvent) => {
     const last = options.length - 1;
-    if (e.key === 'ArrowDown') { e.preventDefault(); setActive(i => Math.min(last, i + 1)); }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(i => Math.max(0, i - 1)); }
-    else if (e.key === 'Home') { e.preventDefault(); setActive(0); }
-    else if (e.key === 'End') { e.preventDefault(); setActive(last); }
-    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(active); }
-    else if (e.key === 'Escape') { e.preventDefault(); close(); }
-    else if (e.key === 'Tab') setOpen(false);
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActive(i => Math.min(last, i + 1));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActive(i => Math.max(0, i - 1));
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      setActive(0);
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      setActive(last);
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      choose(active);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      close();
+    } else if (e.key === 'Tab') setOpen(false);
     else if (e.key.length === 1) {
       const k = e.key.toLowerCase();
       const start = active + 1;
@@ -104,7 +141,15 @@ export function Dropdown({ value, options, onChange, placeholder = 'Elegir', lab
   const items: ReactNode[] = [];
   options.forEach((o, i) => {
     if (o.group && o.group !== lastGroup) {
-      items.push(<li key={`g-${o.group}`} role="presentation" className="px-3 pb-1 pt-2.5 text-[0.6875rem] font-bold uppercase tracking-wider text-slate-500">{o.group}</li>);
+      items.push(
+        <li
+          key={`g-${o.group}`}
+          role="presentation"
+          className="px-3 pb-1 pt-2.5 text-[0.6875rem] font-bold uppercase tracking-wider text-slate-500"
+        >
+          {o.group}
+        </li>,
+      );
     }
     lastGroup = o.group;
     const on = o.value === value;
@@ -144,25 +189,38 @@ export function Dropdown({ value, options, onChange, placeholder = 'Elegir', lab
         aria-labelledby={labelledBy ? `${labelledBy} ${triggerId}` : undefined}
         className={`flex min-h-11 w-full items-center gap-2 rounded-xl bg-white py-2 pl-3 pr-2.5 text-left text-sm ring-1 ring-inset transition-shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${open ? 'ring-2 ring-brand-600' : 'ring-slate-300 hover:ring-slate-400'} ${triggerClassName}`}
       >
-        <span className={`min-w-0 flex-1 truncate ${selected ? 'font-bold text-ink' : 'text-slate-400'}`}>{selected?.label ?? placeholder}</span>
-        <ChevronDown className={`h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+        <span className={`min-w-0 flex-1 truncate ${selected ? 'font-bold text-ink' : 'text-slate-400'}`}>
+          {selected?.label ?? placeholder}
+        </span>
+        <ChevronDown
+          className={`h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
+          aria-hidden="true"
+        />
       </button>
-      {open && place && createPortal(
-        <ul
-          ref={list}
-          id={listId}
-          role="listbox"
-          tabIndex={-1}
-          aria-labelledby={labelledBy ?? triggerId}
-          aria-activedescendant={`${listId}-${active}`}
-          onKeyDown={onListKey}
-          style={{ position: 'fixed', left: place.left, width: Math.max(place.width, 200), maxHeight: place.maxHeight, ...(place.up ? { bottom: window.innerHeight - place.top } : { top: place.top }) }}
-          className={`dropdown-pop z-[200] overflow-y-auto overscroll-contain rounded-2xl bg-white p-1.5 shadow-[0_1px_2px_rgba(15,34,58,0.08),0_18px_40px_-12px_rgba(15,34,58,0.35)] ring-1 ring-slate-200 focus:outline-none ${place.up ? 'origin-bottom' : 'origin-top'}`}
-        >
-          {items}
-        </ul>,
-        document.body,
-      )}
+      {open &&
+        place &&
+        createPortal(
+          <ul
+            ref={list}
+            id={listId}
+            role="listbox"
+            tabIndex={-1}
+            aria-labelledby={labelledBy ?? triggerId}
+            aria-activedescendant={`${listId}-${active}`}
+            onKeyDown={onListKey}
+            style={{
+              position: 'fixed',
+              left: place.left,
+              width: Math.max(place.width, 200),
+              maxHeight: place.maxHeight,
+              ...(place.up ? { bottom: window.innerHeight - place.top } : { top: place.top }),
+            }}
+            className={`dropdown-pop z-[200] overflow-y-auto overscroll-contain rounded-2xl bg-white p-1.5 shadow-[0_1px_2px_rgba(15,34,58,0.08),0_18px_40px_-12px_rgba(15,34,58,0.35)] ring-1 ring-slate-200 focus:outline-none ${place.up ? 'origin-bottom' : 'origin-top'}`}
+          >
+            {items}
+          </ul>,
+          document.body,
+        )}
     </div>
   );
 }

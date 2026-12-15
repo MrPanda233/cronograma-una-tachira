@@ -4,7 +4,24 @@ import { ChevronDown, ExternalLink, Pencil, Plus } from 'lucide-react';
 import { CAREER_ICONS, COLOR_NAMES, driveId, planViewUrl, type Career, type SiteContent, type Subject } from '../../../shared/content';
 import { COLOR_CLASSES } from '../../lib/colors';
 import { CAREER_ICON, careerIcon } from '../../lib/icons';
-import { Badge, Button, Check, DeleteButton, Empty, LongText, MoveButtons, NumberField, Panel, SectionTitle, Segmented, Select, Text, ColorPicker, move, useDraft } from '../ui';
+import {
+  Badge,
+  Button,
+  Check,
+  DeleteButton,
+  Empty,
+  LongText,
+  MoveButtons,
+  NumberField,
+  Panel,
+  SectionTitle,
+  Segmented,
+  Select,
+  Text,
+  ColorPicker,
+  move,
+  useDraft,
+} from '../ui';
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV'];
 
@@ -37,7 +54,9 @@ function SubjectForm({ careerIndex, semIndex, subIndex }: { careerIndex: number;
     const after = subject.code.trim();
     if (!after || after === before) return;
     update(d => {
-      d.evaluations.forEach(e => { if (e.code === before && e.careers.includes(career.id)) e.code = after; });
+      d.evaluations.forEach(e => {
+        if (e.code === before && e.careers.includes(career.id)) e.code = after;
+      });
       if (d.colors[before] && !codeInUse(d, before) && !d.colors[after]) {
         d.colors[after] = d.colors[before];
         delete d.colors[before];
@@ -49,14 +68,50 @@ function SubjectForm({ careerIndex, semIndex, subIndex }: { careerIndex: number;
   const planId = subject.plan ? driveId(subject.plan) : '';
   return (
     <div className="grid gap-4 rounded-xl bg-slate-50 p-4 ring-1 ring-inset ring-slate-200 sm:grid-cols-6">
-      <Text label="Código" className="sm:col-span-1" value={subject.code} onChange={v => set(s => { s.code = v.replace(/\s/g, ''); })} onBlur={commitCode} maxLength={8} inputMode="numeric" />
-      <Text label="Nombre" className="sm:col-span-4" value={subject.name} onChange={v => set(s => { s.name = v; })} maxLength={120} />
-      <NumberField label="U.C." className="sm:col-span-1" value={subject.uc} max={30} onChange={v => set(s => { s.uc = v; })} />
+      <Text
+        label="Código"
+        className="sm:col-span-1"
+        value={subject.code}
+        onChange={v =>
+          set(s => {
+            s.code = v.replace(/\s/g, '');
+          })
+        }
+        onBlur={commitCode}
+        maxLength={8}
+        inputMode="numeric"
+      />
+      <Text
+        label="Nombre"
+        className="sm:col-span-4"
+        value={subject.name}
+        onChange={v =>
+          set(s => {
+            s.name = v;
+          })
+        }
+        maxLength={120}
+      />
+      <NumberField
+        label="U.C."
+        className="sm:col-span-1"
+        value={subject.uc}
+        max={30}
+        onChange={v =>
+          set(s => {
+            s.uc = v;
+          })
+        }
+      />
       <Select
         label="Asesor"
         className="sm:col-span-3"
         value={subject.advisor}
-        onChange={v => set(s => { s.advisor = v; })}
+        onChange={v =>
+          set(s => {
+            s.advisor = v;
+          })
+        }
         placeholder={draft.advisors.some(a => a.id === subject.advisor) ? undefined : 'Elige un asesor'}
         options={draft.advisors.map(a => ({ value: a.id, label: a.email ? a.name : `${a.name} (sin correo)` }))}
         hint="Si no está en la lista, agrégalo en Asesores."
@@ -65,39 +120,116 @@ function SubjectForm({ careerIndex, semIndex, subIndex }: { careerIndex: number;
         label="Corrige en nivel central"
         className="sm:col-span-3"
         value={subject.central ?? ''}
-        onChange={v => set(s => { if (v) s.central = v; else delete s.central; })}
+        onChange={v =>
+          set(s => {
+            if (v) s.central = v;
+            else delete s.central;
+          })
+        }
         placeholder="Nadie (corrige el asesor)"
         options={draft.central.map(p => ({ value: p.id, label: p.name }))}
       />
-      <Text label="Requisito (prelación)" className="sm:col-span-2" value={subject.prereq} onChange={v => set(s => { if (v) s.prereq = v; else delete s.prereq; })} placeholder="177 o 96 UC" maxLength={80} />
+      <Text
+        label="Requisito (prelación)"
+        className="sm:col-span-2"
+        value={subject.prereq}
+        onChange={v =>
+          set(s => {
+            if (v) s.prereq = v;
+            else delete s.prereq;
+          })
+        }
+        placeholder="177 o 96 UC"
+        maxLength={80}
+      />
       <Text
         label="Plan de curso (Google Drive)"
         className="sm:col-span-4"
         value={subject.plan}
-        onChange={v => set(s => { const id = driveId(v); if (id) s.plan = id; else delete s.plan; })}
+        onChange={v =>
+          set(s => {
+            const id = driveId(v);
+            if (id) s.plan = id;
+            else delete s.plan;
+          })
+        }
         placeholder="Pega el enlace del PDF"
         maxLength={300}
-        hint={planId
-          ? <a href={planViewUrl(planId)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-bold text-brand-700 hover:underline">Probar el enlace <ExternalLink className="h-3 w-3" aria-hidden="true" /></a>
-          : 'El PDF debe estar compartido como "Cualquier persona con el enlace".'}
+        hint={
+          planId ? (
+            <a
+              href={planViewUrl(planId)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 font-bold text-brand-700 hover:underline"
+            >
+              Probar el enlace <ExternalLink className="h-3 w-3" aria-hidden="true" />
+            </a>
+          ) : (
+            'El PDF debe estar compartido como "Cualquier persona con el enlace".'
+          )
+        }
       />
-      <LongText label="Nota para los estudiantes" className="sm:col-span-6" value={subject.note} onChange={v => set(s => { if (v) s.note = v; else delete s.note; })} rows={2} maxLength={400} hint="Opcional. Sale en un recuadro azul bajo la asignatura." />
+      <LongText
+        label="Nota para los estudiantes"
+        className="sm:col-span-6"
+        value={subject.note}
+        onChange={v =>
+          set(s => {
+            if (v) s.note = v;
+            else delete s.note;
+          })
+        }
+        rows={2}
+        maxLength={400}
+        hint="Opcional. Sale en un recuadro azul bajo la asignatura."
+      />
       <ColorPicker
         label="Color de la etiqueta"
         className="sm:col-span-6"
         value={draft.colors[subject.code]}
         preview={subject.code}
-        onChange={v => update(d => { if (!subject.code) return; if (v === 'slate') delete d.colors[subject.code]; else d.colors[subject.code] = v; })}
-        hint={subject.code ? 'Sale así en el cronograma, la carrera y el directorio. Es el mismo en todas las carreras.' : 'Primero escribe el código de la asignatura.'}
+        onChange={v =>
+          update(d => {
+            if (!subject.code) return;
+            if (v === 'slate') delete d.colors[subject.code];
+            else d.colors[subject.code] = v;
+          })
+        }
+        hint={
+          subject.code
+            ? 'Sale así en el cronograma, la carrera y el directorio. Es el mismo en todas las carreras.'
+            : 'Primero escribe el código de la asignatura.'
+        }
       />
       <div className="sm:col-span-6">
-        <Check label="Se entrega por enlace compartido" hint="Como en 116: Google Docs en vez de PDF." checked={Boolean(subject.byLink)} onChange={v => set(s => { if (v) s.byLink = true; else delete s.byLink; })} />
+        <Check
+          label="Se entrega por enlace compartido"
+          hint="Como en 116: Google Docs en vez de PDF."
+          checked={Boolean(subject.byLink)}
+          onChange={v =>
+            set(s => {
+              if (v) s.byLink = true;
+              else delete s.byLink;
+            })
+          }
+        />
       </div>
     </div>
   );
 }
 
-function SemesterBlock({ careerIndex, semIndex, open, onToggle }: { careerIndex: number; semIndex: number; open: boolean; onToggle: () => void }) {
+function SemesterBlock({
+  careerIndex,
+  semIndex,
+  open,
+  onToggle,
+}: {
+  careerIndex: number;
+  semIndex: number;
+  open: boolean;
+  onToggle: () => void;
+}) {
   const { draft, update } = useDraft();
   const career = draft.careers[careerIndex];
   const semester = career.semesters[semIndex];
@@ -120,45 +252,86 @@ function SemesterBlock({ careerIndex, semIndex, open, onToggle }: { careerIndex:
           <ChevronDown className={`h-4 w-4 shrink-0 text-slate-500 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
           <span className="min-w-0">
             <span className="block truncate text-sm font-bold text-ink">{semester.label}</span>
-            <span className="block text-xs tabular-nums text-slate-500">{semester.subjects.length} asignaturas, {uc} U.C.</span>
+            <span className="block text-xs tabular-nums text-slate-500">
+              {semester.subjects.length} asignaturas, {uc} U.C.
+            </span>
           </span>
           {isActive && <Badge tone="blue">En curso</Badge>}
         </button>
-        <MoveButtons index={semIndex} total={career.semesters.length} onMove={(a, b) => update(d => move(d.careers[careerIndex].semesters, a, b))} />
+        <MoveButtons
+          index={semIndex}
+          total={career.semesters.length}
+          onMove={(a, b) => update(d => move(d.careers[careerIndex].semesters, a, b))}
+        />
         <DeleteButton
           what={semester.label}
           disabled={isActive || career.semesters.length === 1}
           reason={isActive ? 'No se puede eliminar el semestre en curso' : 'La carrera necesita al menos un semestre'}
-          onConfirm={() => update(d => {
-            const sem = d.careers[careerIndex].semesters[semIndex];
-            sem.subjects.forEach(s => dropCareerFromEvaluations(d, career.id, s.code));
-            d.careers[careerIndex].semesters.splice(semIndex, 1);
-          })}
+          onConfirm={() =>
+            update(d => {
+              const sem = d.careers[careerIndex].semesters[semIndex];
+              sem.subjects.forEach(s => dropCareerFromEvaluations(d, career.id, s.code));
+              d.careers[careerIndex].semesters.splice(semIndex, 1);
+            })
+          }
         />
       </div>
 
       {open && (
         <div className="space-y-4 border-t border-slate-100 px-3 pb-4 pt-4 sm:px-4">
           <div className="grid gap-4 sm:grid-cols-4">
-            <Text label="Nombre del semestre" className="sm:col-span-2" value={semester.label} onChange={v => setSem(d => { d.careers[careerIndex].semesters[semIndex].label = v; })} maxLength={60} />
+            <Text
+              label="Nombre del semestre"
+              className="sm:col-span-2"
+              value={semester.label}
+              onChange={v =>
+                setSem(d => {
+                  d.careers[careerIndex].semesters[semIndex].label = v;
+                })
+              }
+              maxLength={60}
+            />
             <Text
               label="Identificador corto"
               value={semester.id}
               maxLength={12}
-              onChange={v => setSem(d => {
-                const c = d.careers[careerIndex];
-                const old = c.semesters[semIndex].id;
-                const next = v.replace(/[^A-Za-z0-9-]/g, '');
-                c.semesters[semIndex].id = next;
-                if (c.activeSemester === old) c.activeSemester = next;
-              })}
+              onChange={v =>
+                setSem(d => {
+                  const c = d.careers[careerIndex];
+                  const old = c.semesters[semIndex].id;
+                  const next = v.replace(/[^A-Za-z0-9-]/g, '');
+                  c.semesters[semIndex].id = next;
+                  if (c.activeSemester === old) c.activeSemester = next;
+                })
+              }
               hint="Ej.: I, II, ELE."
             />
           </div>
-          <LongText label="Nota del semestre" value={semester.note} rows={2} maxLength={400} onChange={v => setSem(d => { const s = d.careers[careerIndex].semesters[semIndex]; if (v) s.note = v; else delete s.note; })} hint="Opcional. Ej.: cuántas electivas hay que aprobar." />
+          <LongText
+            label="Nota del semestre"
+            value={semester.note}
+            rows={2}
+            maxLength={400}
+            onChange={v =>
+              setSem(d => {
+                const s = d.careers[careerIndex].semesters[semIndex];
+                if (v) s.note = v;
+                else delete s.note;
+              })
+            }
+            hint="Opcional. Ej.: cuántas electivas hay que aprobar."
+          />
 
           {semester.subjects.length === 0 ? (
-            <Empty action={<Button Icon={Plus} onClick={addSubject}>Agregar asignatura</Button>}>Este semestre no tiene asignaturas.</Empty>
+            <Empty
+              action={
+                <Button Icon={Plus} onClick={addSubject}>
+                  Agregar asignatura
+                </Button>
+              }
+            >
+              Este semestre no tiene asignaturas.
+            </Empty>
           ) : (
             <ul className="divide-y divide-slate-100 rounded-xl ring-1 ring-slate-200">
               {semester.subjects.map((subject, i) => {
@@ -167,17 +340,38 @@ function SemesterBlock({ careerIndex, semIndex, open, onToggle }: { careerIndex:
                 return (
                   <li key={i} className="px-3 py-2">
                     <div className="flex items-center gap-2">
-                      <button type="button" onClick={() => setEditing(isOpen ? null : i)} aria-expanded={isOpen} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left">
-                        <span className={`inline-flex min-w-11 justify-center rounded-md px-2 py-0.5 text-xs font-bold tabular-nums ring-1 ring-inset ${(draft.colors[subject.code] ? COLOR_CLASSES[draft.colors[subject.code]] : COLOR_CLASSES.slate).tag}`}>{subject.code || '¿?'}</span>
+                      <button
+                        type="button"
+                        onClick={() => setEditing(isOpen ? null : i)}
+                        aria-expanded={isOpen}
+                        className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left"
+                      >
+                        <span
+                          className={`inline-flex min-w-11 justify-center rounded-md px-2 py-0.5 text-xs font-bold tabular-nums ring-1 ring-inset ${(draft.colors[subject.code] ? COLOR_CLASSES[draft.colors[subject.code]] : COLOR_CLASSES.slate).tag}`}
+                        >
+                          {subject.code || '¿?'}
+                        </span>
                         <span className="min-w-0">
                           <span className="block truncate text-sm font-bold text-ink">{subject.name || 'Asignatura sin nombre'}</span>
                           <span className="block truncate text-xs text-slate-500">
-                            {Number.isFinite(subject.uc) ? subject.uc : '¿?'} U.C., {advisor?.name ?? 'sin asesor'}{subject.plan ? '' : ', sin plan de curso'}
+                            {Number.isFinite(subject.uc) ? subject.uc : '¿?'} U.C., {advisor?.name ?? 'sin asesor'}
+                            {subject.plan ? '' : ', sin plan de curso'}
                           </span>
                         </span>
                       </button>
-                      <span className="hidden sm:inline-flex"><Button small tone="ghost" Icon={Pencil} onClick={() => setEditing(isOpen ? null : i)}>{isOpen ? 'Cerrar' : 'Editar'}</Button></span>
-                      <MoveButtons index={i} total={semester.subjects.length} onMove={(a, b) => { update(d => move(d.careers[careerIndex].semesters[semIndex].subjects, a, b)); setEditing(null); }} />
+                      <span className="hidden sm:inline-flex">
+                        <Button small tone="ghost" Icon={Pencil} onClick={() => setEditing(isOpen ? null : i)}>
+                          {isOpen ? 'Cerrar' : 'Editar'}
+                        </Button>
+                      </span>
+                      <MoveButtons
+                        index={i}
+                        total={semester.subjects.length}
+                        onMove={(a, b) => {
+                          update(d => move(d.careers[careerIndex].semesters[semIndex].subjects, a, b));
+                          setEditing(null);
+                        }}
+                      />
                       <DeleteButton
                         what={subject.code ? `la ${subject.code}` : 'la asignatura'}
                         onConfirm={() => {
@@ -189,14 +383,26 @@ function SemesterBlock({ careerIndex, semIndex, open, onToggle }: { careerIndex:
                         }}
                       />
                     </div>
-                    {isOpen && <div className="mt-2"><SubjectForm key={`${careerIndex}-${semIndex}-${i}`} careerIndex={careerIndex} semIndex={semIndex} subIndex={i} /></div>}
+                    {isOpen && (
+                      <div className="mt-2">
+                        <SubjectForm key={`${careerIndex}-${semIndex}-${i}`} careerIndex={careerIndex} semIndex={semIndex} subIndex={i} />
+                      </div>
+                    )}
                   </li>
                 );
               })}
             </ul>
           )}
-          {semester.subjects.length > 0 && <Button Icon={Plus} onClick={addSubject}>Agregar asignatura</Button>}
-          {isActive && <p className="text-xs text-slate-500">Al eliminar una asignatura del semestre en curso también se quitan sus entregas de esta carrera.</p>}
+          {semester.subjects.length > 0 && (
+            <Button Icon={Plus} onClick={addSubject}>
+              Agregar asignatura
+            </Button>
+          )}
+          {isActive && (
+            <p className="text-xs text-slate-500">
+              Al eliminar una asignatura del semestre en curso también se quitan sus entregas de esta carrera.
+            </p>
+          )}
         </div>
       )}
     </li>
@@ -214,7 +420,11 @@ function CareerEditor({ index }: { index: number }) {
     const before = idAtStart.current;
     const after = career.id.trim();
     if (!after || after === before) return;
-    update(d => d.evaluations.forEach(e => { e.careers = e.careers.map(c => (c === before ? after : c)); }));
+    update(d =>
+      d.evaluations.forEach(e => {
+        e.careers = e.careers.map(c => (c === before ? after : c));
+      }),
+    );
     idAtStart.current = after;
   };
 
@@ -243,43 +453,133 @@ function CareerEditor({ index }: { index: number }) {
               what={`la carrera ${career.id}${evalCount ? ` y sus ${evalCount} entregas` : ''}`}
               disabled={draft.careers.length === 1}
               reason="El sitio necesita al menos una carrera"
-              onConfirm={() => update(d => {
-                dropCareerFromEvaluations(d, career.id);
-                d.careers.splice(index, 1);
-              })}
+              onConfirm={() =>
+                update(d => {
+                  dropCareerFromEvaluations(d, career.id);
+                  d.careers.splice(index, 1);
+                })
+              }
             />
           </>
         }
       >
         <div className="grid gap-4 sm:grid-cols-6">
-          <Text label="Código" className="sm:col-span-1" value={career.id} onChange={v => set(c => { c.id = v.replace(/[^0-9A-Za-z-]/g, ''); })} onBlur={commitId} maxLength={10} />
-          <Text label="Nombre completo" className="sm:col-span-3" value={career.name} onChange={v => set(c => { c.name = v; })} maxLength={120} />
-          <Text label="Nombre corto" className="sm:col-span-2" value={career.short} onChange={v => set(c => { c.short = v; })} maxLength={40} hint="Para el menú y los botones." />
+          <Text
+            label="Código"
+            className="sm:col-span-1"
+            value={career.id}
+            onChange={v =>
+              set(c => {
+                c.id = v.replace(/[^0-9A-Za-z-]/g, '');
+              })
+            }
+            onBlur={commitId}
+            maxLength={10}
+          />
+          <Text
+            label="Nombre completo"
+            className="sm:col-span-3"
+            value={career.name}
+            onChange={v =>
+              set(c => {
+                c.name = v;
+              })
+            }
+            maxLength={120}
+          />
+          <Text
+            label="Nombre corto"
+            className="sm:col-span-2"
+            value={career.short}
+            onChange={v =>
+              set(c => {
+                c.short = v;
+              })
+            }
+            maxLength={40}
+            hint="Para el menú y los botones."
+          />
           <Select
             label="Icono"
             className="sm:col-span-2"
             value={career.icon}
-            onChange={v => set(c => { c.icon = v as Career['icon']; })}
+            onChange={v =>
+              set(c => {
+                c.icon = v as Career['icon'];
+              })
+            }
             options={CAREER_ICONS.map(i => ({ value: i, label: CAREER_ICON[i].label }))}
           />
-          <NumberField label="U.C. de la carrera" className="sm:col-span-2" value={career.totalUC} max={400} onChange={v => set(c => { c.totalUC = v; })} />
-          <NumberField label="Máximo de U.C. por semestre" className="sm:col-span-2" value={career.maxUC} max={60} onChange={v => set(c => { c.maxUC = v; })} />
+          <NumberField
+            label="U.C. de la carrera"
+            className="sm:col-span-2"
+            value={career.totalUC}
+            max={400}
+            onChange={v =>
+              set(c => {
+                c.totalUC = v;
+              })
+            }
+          />
+          <NumberField
+            label="Máximo de U.C. por semestre"
+            className="sm:col-span-2"
+            value={career.maxUC}
+            max={60}
+            onChange={v =>
+              set(c => {
+                c.maxUC = v;
+              })
+            }
+          />
           <Select
             label="Semestre en curso"
             className="sm:col-span-2"
             value={career.activeSemester}
-            onChange={v => set(c => { c.activeSemester = v; })}
+            onChange={v =>
+              set(c => {
+                c.activeSemester = v;
+              })
+            }
             options={career.semesters.map(s => ({ value: s.id, label: s.label }))}
             hint="Sus asignaturas forman el cronograma."
           />
-          <Text label="Carpeta con todos los planes (Drive)" type="url" inputMode="url" className="sm:col-span-4" value={career.plansFolder} onChange={v => set(c => { if (v.trim()) c.plansFolder = v.trim(); else delete c.plansFolder; })} placeholder="https://drive.google.com/drive/folders/..." maxLength={500} />
+          <Text
+            label="Carpeta con todos los planes (Drive)"
+            type="url"
+            inputMode="url"
+            className="sm:col-span-4"
+            value={career.plansFolder}
+            onChange={v =>
+              set(c => {
+                if (v.trim()) c.plansFolder = v.trim();
+                else delete c.plansFolder;
+              })
+            }
+            placeholder="https://drive.google.com/drive/folders/..."
+            maxLength={500}
+          />
         </div>
       </Panel>
 
-      <Panel title="Semestres y asignaturas" description="Toca un semestre para ver y editar sus asignaturas." actions={<Button Icon={Plus} onClick={addSemester}>Agregar semestre</Button>}>
+      <Panel
+        title="Semestres y asignaturas"
+        description="Toca un semestre para ver y editar sus asignaturas."
+        actions={
+          <Button Icon={Plus} onClick={addSemester}>
+            Agregar semestre
+          </Button>
+        }
+      >
         <ul className="space-y-2">
           {career.semesters.map((_, i) => (
-            <SemesterBlock key={`${index}-${i}-${career.semesters.length}`} careerIndex={index} semIndex={i} open={openSem === i} onToggle={() => setOpenSem(openSem === i ? null : i)} />
+            <SemesterBlock
+              key={`${index}-${i}-${career.semesters.length}`}
+              careerIndex={index}
+              semIndex={i}
+              open={openSem === i}
+              onToggle={() => setOpenSem(openSem === i ? null : i)}
+            />
           ))}
         </ul>
       </Panel>
@@ -293,9 +593,21 @@ export default function Careers() {
   const index = Math.min(selected, draft.careers.length - 1);
 
   const addCareer = () => {
-    const id = uniqueId('nueva', draft.careers.map(c => c.id));
+    const id = uniqueId(
+      'nueva',
+      draft.careers.map(c => c.id),
+    );
     update(d => {
-      d.careers.push({ id, name: 'Carrera nueva', short: 'Nueva', icon: 'graduation', totalUC: 0, maxUC: 0, activeSemester: 'I', semesters: [{ id: 'I', label: 'Semestre I', subjects: [] }] });
+      d.careers.push({
+        id,
+        name: 'Carrera nueva',
+        short: 'Nueva',
+        icon: 'graduation',
+        totalUC: 0,
+        maxUC: 0,
+        activeSemester: 'I',
+        semesters: [{ id: 'I', label: 'Semestre I', subjects: [] }],
+      });
     });
     setSelected(draft.careers.length);
   };
@@ -305,7 +617,11 @@ export default function Careers() {
       <SectionTitle
         title="Carreras y asignaturas"
         description="Lo que se ve en el menú Carreras: pensum por semestre, asesores, planes de curso y notas."
-        actions={<Button tone="primary" Icon={Plus} onClick={addCareer}>Agregar carrera</Button>}
+        actions={
+          <Button tone="primary" Icon={Plus} onClick={addCareer}>
+            Agregar carrera
+          </Button>
+        }
       />
       <Segmented
         tabs

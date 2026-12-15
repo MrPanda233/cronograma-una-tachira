@@ -7,7 +7,17 @@ import type { SectionId } from '../AdminApp';
 import { Greeting } from '../Greeting';
 import { Panel, useDraft } from '../ui';
 
-export default function Overview({ go, onError, dirty, name }: { go: (id: SectionId) => void; onError: (err: unknown) => void; dirty: boolean; name: string }) {
+export default function Overview({
+  go,
+  onError,
+  dirty,
+  name,
+}: {
+  go: (id: SectionId) => void;
+  onError: (err: unknown) => void;
+  dirty: boolean;
+  name: string;
+}) {
   const { draft } = useDraft();
   const [stats, setStats] = useState<AdminStats | null>(null);
 
@@ -17,18 +27,50 @@ export default function Overview({ go, onError, dirty, name }: { go: (id: Sectio
 
   // Cosas por completar, calculadas del contenido.
   const noEmail = draft.advisors.filter(a => !a.email);
-  const noPlan = draft.careers.flatMap(c => activeSubjects(c).filter(s => !s.plan).map(s => `${s.code} (${c.id})`));
+  const noPlan = draft.careers.flatMap(c =>
+    activeSubjects(c)
+      .filter(s => !s.plan)
+      .map(s => `${s.code} (${c.id})`),
+  );
   const noDates = draft.careers.flatMap(c =>
     activeSubjects(c)
       .filter(s => !draft.evaluations.some(e => e.code === s.code && e.careers.includes(c.id)))
       .map(s => `${s.code} ${s.name} (${c.id})`),
   );
   const todos: { text: string; detail?: string; section: SectionId }[] = [
-    ...(noDates.length ? [{ text: `${noDates.length} asignatura${noDates.length > 1 ? 's' : ''} del semestre en curso sin fechas`, detail: noDates.join(', '), section: 'cronograma' as const }] : []),
-    ...(noEmail.length ? [{ text: `${noEmail.length} asesor${noEmail.length > 1 ? 'es' : ''} sin correo`, detail: noEmail.map(a => a.name).join(', '), section: 'asesores' as const }] : []),
-    ...(noPlan.length ? [{ text: `${noPlan.length} asignatura${noPlan.length > 1 ? 's' : ''} en curso sin plan de curso`, detail: noPlan.join(', '), section: 'carreras' as const }] : []),
-    ...(!draft.lapso.end ? [{ text: 'Falta el último día del lapso', detail: 'Sirve para avisar cuándo terminó el semestre.', section: 'general' as const }] : []),
-    ...(stats && stats.reported > 0 ? [{ text: `${stats.reported} comentario${stats.reported > 1 ? 's' : ''} con reportes por revisar`, section: 'comentarios' as const }] : []),
+    ...(noDates.length
+      ? [
+          {
+            text: `${noDates.length} asignatura${noDates.length > 1 ? 's' : ''} del semestre en curso sin fechas`,
+            detail: noDates.join(', '),
+            section: 'cronograma' as const,
+          },
+        ]
+      : []),
+    ...(noEmail.length
+      ? [
+          {
+            text: `${noEmail.length} asesor${noEmail.length > 1 ? 'es' : ''} sin correo`,
+            detail: noEmail.map(a => a.name).join(', '),
+            section: 'asesores' as const,
+          },
+        ]
+      : []),
+    ...(noPlan.length
+      ? [
+          {
+            text: `${noPlan.length} asignatura${noPlan.length > 1 ? 's' : ''} en curso sin plan de curso`,
+            detail: noPlan.join(', '),
+            section: 'carreras' as const,
+          },
+        ]
+      : []),
+    ...(!draft.lapso.end
+      ? [{ text: 'Falta el último día del lapso', detail: 'Sirve para avisar cuándo terminó el semestre.', section: 'general' as const }]
+      : []),
+    ...(stats && stats.reported > 0
+      ? [{ text: `${stats.reported} comentario${stats.reported > 1 ? 's' : ''} con reportes por revisar`, section: 'comentarios' as const }]
+      : []),
   ];
 
   return (
@@ -37,12 +79,18 @@ export default function Overview({ go, onError, dirty, name }: { go: (id: Sectio
       <div className="grid gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Panel title="Por completar">
           {todos.length === 0 ? (
-            <p className="flex items-center gap-2 text-sm text-emerald-800"><CircleCheck className="h-4 w-4" aria-hidden="true" /> Todo al día.</p>
+            <p className="flex items-center gap-2 text-sm text-emerald-800">
+              <CircleCheck className="h-4 w-4" aria-hidden="true" /> Todo al día.
+            </p>
           ) : (
             <ul className="divide-y divide-slate-100">
               {todos.map(t => (
                 <li key={t.text}>
-                  <button type="button" onClick={() => go(t.section)} className="group flex min-h-12 w-full items-start gap-3 py-3 text-left">
+                  <button
+                    type="button"
+                    onClick={() => go(t.section)}
+                    className="group flex min-h-12 w-full items-start gap-3 py-3 text-left"
+                  >
                     <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm font-bold text-ink group-hover:text-brand-800">{t.text}</span>
@@ -59,18 +107,35 @@ export default function Overview({ go, onError, dirty, name }: { go: (id: Sectio
         <div className="space-y-5">
           <Panel title="Sitio">
             <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-              <dt className="text-slate-500">Lapso</dt><dd className="font-bold tabular-nums">{draft.lapso.id}</dd>
-              <dt className="text-slate-500">Carreras</dt><dd className="font-bold tabular-nums">{draft.careers.length}</dd>
-              <dt className="text-slate-500">Entregas cargadas</dt><dd className="font-bold tabular-nums">{draft.evaluations.length}</dd>
-              <dt className="text-slate-500">Asesores</dt><dd className="font-bold tabular-nums">{draft.advisors.length}</dd>
+              <dt className="text-slate-500">Lapso</dt>
+              <dd className="font-bold tabular-nums">{draft.lapso.id}</dd>
+              <dt className="text-slate-500">Carreras</dt>
+              <dd className="font-bold tabular-nums">{draft.careers.length}</dd>
+              <dt className="text-slate-500">Entregas cargadas</dt>
+              <dd className="font-bold tabular-nums">{draft.evaluations.length}</dd>
+              <dt className="text-slate-500">Asesores</dt>
+              <dd className="font-bold tabular-nums">{draft.advisors.length}</dd>
               <dt className="text-slate-500">Último guardado</dt>
-              <dd className="font-bold">{stats?.lastSave ? `${relative(stats.lastSave.savedAt)}, ${stats.lastSave.savedBy}` : 'Nunca desde el panel'}</dd>
+              <dd className="font-bold">
+                {stats?.lastSave ? `${relative(stats.lastSave.savedAt)}, ${stats.lastSave.savedBy}` : 'Nunca desde el panel'}
+              </dd>
             </dl>
             {dirty && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">Tienes cambios sin guardar.</p>}
           </Panel>
-          <Panel title="Comentarios" actions={<button type="button" onClick={() => go('comentarios')} className="min-h-10 text-sm font-bold text-brand-700 hover:underline">Moderar</button>}>
+          <Panel
+            title="Comentarios"
+            actions={
+              <button type="button" onClick={() => go('comentarios')} className="min-h-10 text-sm font-bold text-brand-700 hover:underline">
+                Moderar
+              </button>
+            }
+          >
             <dl className="grid grid-cols-3 gap-3 text-center">
-              {[['Visibles', stats?.visible], ['Con reportes', stats?.reported], ['Ocultos', stats?.hidden]].map(([label, n]) => (
+              {[
+                ['Visibles', stats?.visible],
+                ['Con reportes', stats?.reported],
+                ['Ocultos', stats?.hidden],
+              ].map(([label, n]) => (
                 <div key={label as string} className="flex flex-col-reverse rounded-xl bg-slate-50 px-2 py-3">
                   <dt className="text-xs text-slate-500">{label}</dt>
                   <dd className="text-lg font-extrabold tabular-nums">{n ?? '…'}</dd>
@@ -81,8 +146,12 @@ export default function Overview({ go, onError, dirty, name }: { go: (id: Sectio
           <Panel title="Cómo funciona">
             <ol className="list-decimal space-y-1.5 pl-5 text-sm leading-relaxed text-slate-700">
               <li>Edita en cualquier sección. Nadie ve los cambios todavía.</li>
-              <li>Toca <strong>Guardar cambios</strong> en la barra de abajo. El sitio se actualiza al momento.</li>
-              <li>Cada guardado queda en <strong>Historial</strong> y se puede deshacer.</li>
+              <li>
+                Toca <strong>Guardar cambios</strong> en la barra de abajo. El sitio se actualiza al momento.
+              </li>
+              <li>
+                Cada guardado queda en <strong>Historial</strong> y se puede deshacer.
+              </li>
             </ol>
           </Panel>
         </div>

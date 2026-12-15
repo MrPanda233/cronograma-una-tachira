@@ -1,7 +1,37 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, m } from 'motion/react';
-import { Check, Clock3, Flag, Loader2, Lock, MessageSquareText, MessagesSquare, Pencil, RefreshCw, Reply, Send, ShieldCheck, Smile, SmilePlus, Trash2, Undo2, X } from 'lucide-react';
-import { MAX_BODY, MIN_BODY, MIN_FILL_MS, NICKS, REACTIONS, nickName, type CaptchaChallenge, type CommentDto, type CommentsPage, type Identity, type NickId } from '../../shared/comments';
+import {
+  Check,
+  Clock3,
+  Flag,
+  Loader2,
+  Lock,
+  MessageSquareText,
+  MessagesSquare,
+  Pencil,
+  RefreshCw,
+  Reply,
+  Send,
+  ShieldCheck,
+  Smile,
+  SmilePlus,
+  Trash2,
+  Undo2,
+  X,
+} from 'lucide-react';
+import {
+  MAX_BODY,
+  MIN_BODY,
+  MIN_FILL_MS,
+  NICKS,
+  REACTIONS,
+  nickName,
+  type CaptchaChallenge,
+  type CommentDto,
+  type CommentsPage,
+  type Identity,
+  type NickId,
+} from '../../shared/comments';
 import { EMOJI_GROUPS } from '../data/emojis';
 import { Emoji, EmojiText } from './Emoji';
 import { EASE_OUT, SectionHeading, useUi } from './ui';
@@ -21,10 +51,18 @@ const REFRESH_MS = 45000;
 
 // localStorage puede fallar en modo privado: nunca debe romper la página.
 const readStorage = (key: string) => {
-  try { return localStorage.getItem(key); } catch { return null; }
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
 };
 const writeStorage = (key: string, value: string) => {
-  try { localStorage.setItem(key, value); } catch { /* sin memoria local */ }
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* sin memoria local */
+  }
 };
 
 const nickEmoji = (id: string) => NICKS.find(n => n.id === id)?.emoji ?? '🎓';
@@ -55,7 +93,7 @@ async function send<T>(method: 'POST' | 'PATCH' | 'DELETE', path: string, body?:
     headers: { 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  const data = await response.json().catch(() => ({})) as T & { error?: string; captcha?: boolean };
+  const data = (await response.json().catch(() => ({}))) as T & { error?: string; captcha?: boolean };
   if (!response.ok) {
     const message = data.error ?? 'No se pudo completar. Inténtalo otra vez.';
     throw data.captcha ? new CaptchaError(message) : new Error(message);
@@ -76,22 +114,27 @@ function Captcha({ onPass, resetKey, inputId }: { onPass: (pass: string | null) 
   const [message, setMessage] = useState<string | null>(null);
   const [errors, setErrors] = useState(0);
 
-  const load = useCallback(async (keepMessage = false) => {
-    setStatus('loading');
-    setValue('');
-    onPass(null);
-    if (!keepMessage) setMessage(null);
-    try {
-      const response = await fetch('/api/comments/captcha');
-      if (!response.ok) throw new Error('captcha');
-      setChallenge(await response.json() as CaptchaChallenge);
-      setStatus('ready');
-    } catch {
-      setStatus('failed');
-    }
-  }, [onPass]);
+  const load = useCallback(
+    async (keepMessage = false) => {
+      setStatus('loading');
+      setValue('');
+      onPass(null);
+      if (!keepMessage) setMessage(null);
+      try {
+        const response = await fetch('/api/comments/captcha');
+        if (!response.ok) throw new Error('captcha');
+        setChallenge((await response.json()) as CaptchaChallenge);
+        setStatus('ready');
+      } catch {
+        setStatus('failed');
+      }
+    },
+    [onPass],
+  );
 
-  useEffect(() => { void load(); }, [load, resetKey]);
+  useEffect(() => {
+    void load();
+  }, [load, resetKey]);
 
   const check = async (answer: string, current: CaptchaChallenge) => {
     setStatus('checking');
@@ -119,7 +162,11 @@ function Captcha({ onPass, resetKey, inputId }: { onPass: (pass: string | null) 
 
   if (status === 'failed') {
     return (
-      <button type="button" onClick={() => void load()} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-bold text-brand-700 ring-1 ring-inset ring-blue-200 hover:bg-blue-50">
+      <button
+        type="button"
+        onClick={() => void load()}
+        className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-bold text-brand-700 ring-1 ring-inset ring-blue-200 hover:bg-blue-50"
+      >
         <RefreshCw className="h-4 w-4" aria-hidden="true" /> Cargar el captcha
       </button>
     );
@@ -151,7 +198,10 @@ function Captcha({ onPass, resetKey, inputId }: { onPass: (pass: string | null) 
 
   return (
     <div>
-      <div key={errors} className={`grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_10rem] sm:items-end ${errors > 0 ? 'captcha-error' : ''}`}>
+      <div
+        key={errors}
+        className={`grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_10rem] sm:items-end ${errors > 0 ? 'captcha-error' : ''}`}
+      >
         <div className="min-w-0">
           <p className="mb-1 text-xs font-bold text-slate-600">{challenge?.prompt ?? 'Captcha'}</p>
           <div className="flex min-w-0 items-center gap-1">
@@ -174,7 +224,14 @@ function Captcha({ onPass, resetKey, inputId }: { onPass: (pass: string | null) 
                 )}
               </AnimatePresence>
             </div>
-            <button type="button" onClick={() => void load()} disabled={checking} aria-label="Cambiar captcha" title="Cambiar captcha" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-blue-50 hover:text-brand-700 disabled:opacity-50">
+            <button
+              type="button"
+              onClick={() => void load()}
+              disabled={checking}
+              aria-label="Cambiar captcha"
+              title="Cambiar captcha"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-blue-50 hover:text-brand-700 disabled:opacity-50"
+            >
               <RefreshCw className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
@@ -198,18 +255,26 @@ function Captcha({ onPass, resetKey, inputId }: { onPass: (pass: string | null) 
               spellCheck={false}
               className={`min-h-11 w-full rounded-xl bg-white px-3 text-base tracking-widest text-ink ring-1 ring-inset transition-shadow focus:outline-none focus:ring-2 sm:text-sm ${message ? 'ring-red-400 focus:ring-red-500' : 'ring-slate-300 focus:ring-brand-600'}`}
             />
-            {checking && <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-brand-700" aria-hidden="true" />}
+            {checking && (
+              <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-brand-700" aria-hidden="true" />
+            )}
           </span>
         </label>
       </div>
-      <p role="status" className="mt-1 min-h-5 text-sm font-bold text-red-700">{message}</p>
+      <p role="status" className="mt-1 min-h-5 text-sm font-bold text-red-700">
+        {message}
+      </p>
     </div>
   );
 }
 
 function EmojiPanel({ onPick }: { onPick: (emoji: string) => void }) {
   const [recent, setRecent] = useState<string[]>(() => {
-    try { return JSON.parse(readStorage(STORAGE_RECENT) ?? '[]') as string[]; } catch { return []; }
+    try {
+      return JSON.parse(readStorage(STORAGE_RECENT) ?? '[]') as string[];
+    } catch {
+      return [];
+    }
   });
   const [groupId, setGroupId] = useState(EMOJI_GROUPS[0].id);
   const group = EMOJI_GROUPS.find(g => g.id === groupId) ?? EMOJI_GROUPS[0];
@@ -263,7 +328,13 @@ function EmojiPanel({ onPick }: { onPick: (emoji: string) => void }) {
               className={`relative flex min-h-11 flex-1 items-center justify-center transition-colors ${active ? 'text-brand-700' : 'text-slate-400 hover:text-slate-700'}`}
             >
               <Icon className="h-5 w-5" aria-hidden="true" />
-              {active && <m.span layoutId="emoji-group" className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-brand-700" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
+              {active && (
+                <m.span
+                  layoutId="emoji-group"
+                  className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-brand-700"
+                  transition={{ type: 'spring', stiffness: 500, damping: 38 }}
+                />
+              )}
             </button>
           );
         })}
@@ -282,7 +353,17 @@ function EmojiPanel({ onPick }: { onPick: (emoji: string) => void }) {
   );
 }
 
-function NickPicker({ value, taken, onChange, onClose }: { value: string; taken: Record<string, number>; onChange: (id: NickId) => void; onClose: () => void }) {
+function NickPicker({
+  value,
+  taken,
+  onChange,
+  onClose,
+}: {
+  value: string;
+  taken: Record<string, number>;
+  onChange: (id: NickId) => void;
+  onClose: () => void;
+}) {
   return (
     <m.div
       initial={{ opacity: 0, y: -6 }}
@@ -296,7 +377,12 @@ function NickPicker({ value, taken, onChange, onClose }: { value: string; taken:
           <p className="text-sm font-bold text-ink">Elige tu nombre</p>
           <p className="text-xs text-slate-600">Queda fijo cuando publiques.</p>
         </div>
-        <button type="button" onClick={onClose} className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-slate-500 hover:bg-white" aria-label="Cerrar la lista de nombres">
+        <button
+          type="button"
+          onClick={onClose}
+          className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-slate-500 hover:bg-white"
+          aria-label="Cerrar la lista de nombres"
+        >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
@@ -305,7 +391,10 @@ function NickPicker({ value, taken, onChange, onClose }: { value: string; taken:
           <button
             key={nick.id}
             type="button"
-            onClick={() => { onChange(nick.id); onClose(); }}
+            onClick={() => {
+              onChange(nick.id);
+              onClose();
+            }}
             aria-pressed={nick.id === value}
             className={`flex min-h-11 min-w-0 items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-sm font-bold transition-colors ${nick.id === value ? 'bg-brand-700 text-white' : 'bg-white text-slate-700 ring-1 ring-inset ring-slate-200 hover:ring-blue-300'}`}
           >
@@ -318,7 +407,15 @@ function NickPicker({ value, taken, onChange, onClose }: { value: string; taken:
   );
 }
 
-function Composer({ author, onNick, parentId, onPosted, onCancel, autoFocus, draftKey }: {
+function Composer({
+  author,
+  onNick,
+  parentId,
+  onPosted,
+  onCancel,
+  autoFocus,
+  draftKey,
+}: {
   author: Author;
   onNick: (id: NickId) => void;
   parentId?: string;
@@ -330,7 +427,7 @@ function Composer({ author, onNick, parentId, onPosted, onCancel, autoFocus, dra
   const { notify } = useUi();
   const area = useRef<HTMLTextAreaElement>(null);
   const trap = useRef<HTMLInputElement>(null);
-  const [body, setBody] = useState(() => (draftKey ? readStorage(draftKey) ?? '' : ''));
+  const [body, setBody] = useState(() => (draftKey ? (readStorage(draftKey) ?? '') : ''));
   const startedAt = useRef<number | null>(body ? Date.now() : null);
   const [engaged, setEngaged] = useState(Boolean(autoFocus || body));
   const [showEmojis, setShowEmojis] = useState(false);
@@ -340,7 +437,9 @@ function Composer({ author, onNick, parentId, onPosted, onCancel, autoFocus, dra
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => { if (autoFocus) area.current?.focus(); }, [autoFocus]);
+  useEffect(() => {
+    if (autoFocus) area.current?.focus();
+  }, [autoFocus]);
 
   const begin = () => {
     startedAt.current ??= Date.now();
@@ -389,7 +488,10 @@ function Composer({ author, onNick, parentId, onPosted, onCancel, autoFocus, dra
       setShowEmojis(false);
       startedAt.current = null;
       if (result.comment) onPosted(result.comment, result.me ?? null);
-      notify(parentId ? 'Respuesta publicada' : 'Comentario publicado', result.comment ? nickName(result.comment.nick, result.comment.seq) : name);
+      notify(
+        parentId ? 'Respuesta publicada' : 'Comentario publicado',
+        result.comment ? nickName(result.comment.nick, result.comment.seq) : name,
+      );
       setCaptchaReset(n => n + 1);
       onCancel?.();
     } catch (reason) {
@@ -424,7 +526,11 @@ function Composer({ author, onNick, parentId, onPosted, onCancel, autoFocus, dra
           </button>
         )}
         {onCancel && (
-          <button type="button" onClick={onCancel} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-bold text-slate-600 hover:bg-white">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-bold text-slate-600 hover:bg-white"
+          >
             <Undo2 className="h-4 w-4" aria-hidden="true" /> Cancelar
           </button>
         )}
@@ -438,14 +544,22 @@ function Composer({ author, onNick, parentId, onPosted, onCancel, autoFocus, dra
         )}
       </AnimatePresence>
 
-      <label className="sr-only" htmlFor={parentId ? `resp-${parentId}` : 'nuevo-comentario'}>Tu comentario</label>
+      <label className="sr-only" htmlFor={parentId ? `resp-${parentId}` : 'nuevo-comentario'}>
+        Tu comentario
+      </label>
       <textarea
         ref={area}
         id={parentId ? `resp-${parentId}` : 'nuevo-comentario'}
         value={body}
-        onChange={e => { begin(); updateBody(e.target.value); setError(null); }}
+        onChange={e => {
+          begin();
+          updateBody(e.target.value);
+          setError(null);
+        }}
         onFocus={begin}
-        onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void submit(); }}
+        onKeyDown={e => {
+          if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void submit();
+        }}
         rows={parentId ? 2 : 3}
         maxLength={MAX_BODY}
         placeholder={parentId ? 'Escribe tu respuesta' : 'Escribe tu comentario o tu duda'}
@@ -470,7 +584,9 @@ function Composer({ author, onNick, parentId, onPosted, onCancel, autoFocus, dra
         >
           <Smile className="h-5 w-5" aria-hidden="true" /> Emojis
         </button>
-        <span className={`text-xs tabular-nums ${length > MAX_BODY ? 'font-bold text-red-700' : 'text-slate-500'}`}>{length}/{MAX_BODY}</span>
+        <span className={`text-xs tabular-nums ${length > MAX_BODY ? 'font-bold text-red-700' : 'text-slate-500'}`}>
+          {length}/{MAX_BODY}
+        </span>
       </div>
 
       <AnimatePresence initial={false}>
@@ -519,14 +635,22 @@ function Composer({ author, onNick, parentId, onPosted, onCancel, autoFocus, dra
   );
 }
 
-function ReactionBar({ comment, onChange }: { comment: CommentDto; onChange: (reactions: Record<string, number>, mine: string | null) => void }) {
+function ReactionBar({
+  comment,
+  onChange,
+}: {
+  comment: CommentDto;
+  onChange: (reactions: Record<string, number>, mine: string | null) => void;
+}) {
   const { notify } = useUi();
   const [open, setOpen] = useState(false);
 
   const toggle = async (emoji: string) => {
     setOpen(false);
     try {
-      const result = await post<{ reactions: Record<string, number>; mine: string | null }>(`/api/comments/${comment.id}/reaction`, { emoji });
+      const result = await post<{ reactions: Record<string, number>; mine: string | null }>(`/api/comments/${comment.id}/reaction`, {
+        emoji,
+      });
       onChange(result.reactions, result.mine);
     } catch (reason) {
       notify('No se pudo reaccionar', reason instanceof Error ? reason.message : '');
@@ -614,7 +738,9 @@ function EditBox({ comment, onSaved, onCancel }: { comment: CommentDto; onSaved:
   const [error, setError] = useState<string | null>(null);
   const changed = body.trim() !== comment.body && [...body.trim()].length >= MIN_BODY;
 
-  useEffect(() => { area.current?.focus(); }, []);
+  useEffect(() => {
+    area.current?.focus();
+  }, []);
 
   const save = async () => {
     if (!changed || saving) return;
@@ -631,20 +757,37 @@ function EditBox({ comment, onSaved, onCancel }: { comment: CommentDto; onSaved:
 
   return (
     <div className="mt-1">
-      <label className="sr-only" htmlFor={`editar-${comment.id}`}>Editar comentario</label>
+      <label className="sr-only" htmlFor={`editar-${comment.id}`}>
+        Editar comentario
+      </label>
       <textarea
         ref={area}
         id={`editar-${comment.id}`}
         value={body}
-        onChange={e => { setBody(e.target.value); setError(null); }}
-        onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void save(); }}
+        onChange={e => {
+          setBody(e.target.value);
+          setError(null);
+        }}
+        onKeyDown={e => {
+          if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void save();
+        }}
         rows={3}
         maxLength={MAX_BODY}
         className="block w-full resize-y rounded-xl bg-white px-3 py-2.5 text-base text-ink ring-1 ring-inset ring-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-600 sm:text-sm"
       />
-      {error && <p role="alert" className="mt-2 rounded-xl bg-red-50 px-3 py-2 text-sm font-bold text-red-800 ring-1 ring-inset ring-red-200">{error}</p>}
+      {error && (
+        <p role="alert" className="mt-2 rounded-xl bg-red-50 px-3 py-2 text-sm font-bold text-red-800 ring-1 ring-inset ring-red-200">
+          {error}
+        </p>
+      )}
       <div className="mt-2 flex flex-wrap justify-end gap-2">
-        <button type="button" onClick={onCancel} className="inline-flex min-h-11 items-center rounded-xl px-3.5 text-sm font-bold text-slate-600 hover:bg-slate-100">Cancelar</button>
+        <button
+          type="button"
+          onClick={onCancel}
+          className="inline-flex min-h-11 items-center rounded-xl px-3.5 text-sm font-bold text-slate-600 hover:bg-slate-100"
+        >
+          Cancelar
+        </button>
         <button
           type="button"
           onClick={() => void save()}
@@ -658,7 +801,17 @@ function EditBox({ comment, onSaved, onCancel }: { comment: CommentDto; onSaved:
   );
 }
 
-function CommentItem({ comment, now, canPost, author, onNick, onUpdate, onReply, onRemoved, isReply }: {
+function CommentItem({
+  comment,
+  now,
+  canPost,
+  author,
+  onNick,
+  onUpdate,
+  onReply,
+  onRemoved,
+  isReply,
+}: {
   comment: CommentDto;
   now: number;
   canPost: boolean;
@@ -691,7 +844,10 @@ function CommentItem({ comment, now, canPost, author, onNick, onUpdate, onReply,
   };
 
   const remove = async () => {
-    if (!confirmDelete) { setConfirmDelete(true); return; }
+    if (!confirmDelete) {
+      setConfirmDelete(true);
+      return;
+    }
     setConfirmDelete(false);
     try {
       const result = await send<{ keepPlaceholder?: boolean }>('DELETE', `/api/comments/${comment.id}`);
@@ -703,7 +859,10 @@ function CommentItem({ comment, now, canPost, author, onNick, onUpdate, onReply,
   };
 
   const report = async () => {
-    if (!confirming) { setConfirming(true); return; }
+    if (!confirming) {
+      setConfirming(true);
+      return;
+    }
     setConfirming(false);
     try {
       const result = await post<{ hidden?: boolean; keepPlaceholder?: boolean }>(`/api/comments/${comment.id}/report`, {});
@@ -733,7 +892,9 @@ function CommentItem({ comment, now, canPost, author, onNick, onUpdate, onReply,
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
             <span className="font-bold text-ink">{name}</span>
-            <time className="text-xs text-slate-500" dateTime={new Date(comment.createdAt).toISOString()}>{timeAgo(comment.createdAt, now)}</time>
+            <time className="text-xs text-slate-500" dateTime={new Date(comment.createdAt).toISOString()}>
+              {timeAgo(comment.createdAt, now)}
+            </time>
             {comment.edited && !comment.removed && <span className="text-xs text-slate-500">editado</span>}
             {comment.own && <span className="rounded bg-blue-50 px-1.5 text-xs font-bold text-brand-700">Tú</span>}
           </p>
@@ -745,10 +906,16 @@ function CommentItem({ comment, now, canPost, author, onNick, onUpdate, onReply,
             <EditBox
               comment={comment}
               onCancel={() => setEditing(false)}
-              onSaved={body => { onUpdate(comment.id, { body, edited: true }); setEditing(false); notify('Comentario editado', name); }}
+              onSaved={body => {
+                onUpdate(comment.id, { body, edited: true });
+                setEditing(false);
+                notify('Comentario editado', name);
+              }}
             />
           ) : (
-            <p className="mt-0.5 whitespace-pre-wrap text-sm leading-relaxed text-slate-800 [overflow-wrap:anywhere]"><EmojiText text={comment.body} /></p>
+            <p className="mt-0.5 whitespace-pre-wrap text-sm leading-relaxed text-slate-800 [overflow-wrap:anywhere]">
+              <EmojiText text={comment.body} />
+            </p>
           )}
         </div>
       </div>
@@ -757,14 +924,23 @@ function CommentItem({ comment, now, canPost, author, onNick, onUpdate, onReply,
         <div className={`mt-2 flex flex-wrap items-center gap-x-1 gap-y-1 ${indent}`}>
           <ReactionBar comment={comment} onChange={(reactions, mine) => onUpdate(comment.id, { reactions, mine })} />
           {!isReply && canPost && (
-            <button type="button" onClick={() => setReplying(v => !v)} aria-expanded={replying} className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-2.5 text-sm font-bold text-slate-600 transition-colors hover:bg-slate-100 hover:text-brand-700">
+            <button
+              type="button"
+              onClick={() => setReplying(v => !v)}
+              aria-expanded={replying}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-2.5 text-sm font-bold text-slate-600 transition-colors hover:bg-slate-100 hover:text-brand-700"
+            >
               <Reply className="h-4 w-4" aria-hidden="true" /> Responder
             </button>
           )}
           {comment.own ? (
             <>
               {canEdit && (
-                <button type="button" onClick={() => setEditing(true)} className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-2.5 text-sm text-slate-600 transition-colors hover:bg-slate-100 hover:text-brand-700">
+                <button
+                  type="button"
+                  onClick={() => setEditing(true)}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-2.5 text-sm text-slate-600 transition-colors hover:bg-slate-100 hover:text-brand-700"
+                >
                   <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> Editar
                 </button>
               )}
@@ -861,10 +1037,12 @@ export function Comments() {
     try {
       const response = await fetch('/api/comments');
       if (!response.ok) throw new Error('lista');
-      const first = await response.json() as CommentsPage;
+      const first = (await response.json()) as CommentsPage;
       setPage(current => {
         const fresh = new Set(first.comments.map(c => c.id));
-        const older = current.comments.filter(c => !fresh.has(c.id) && c.createdAt < (first.comments[first.comments.length - 1]?.createdAt ?? 0));
+        const older = current.comments.filter(
+          c => !fresh.has(c.id) && c.createdAt < (first.comments[first.comments.length - 1]?.createdAt ?? 0),
+        );
         return { ...first, comments: [...first.comments, ...older], nextCursor: older.length > 0 ? current.nextCursor : first.nextCursor };
       });
       setNow(Date.now());
@@ -887,7 +1065,7 @@ export function Comments() {
     setLoadingMore(true);
     try {
       const response = await fetch(`/api/comments?cursor=${page.nextCursor}`);
-      const more = await response.json() as CommentsPage;
+      const more = (await response.json()) as CommentsPage;
       setPage(current => ({ ...current, comments: [...current.comments, ...more.comments], nextCursor: more.nextCursor }));
     } finally {
       setLoadingMore(false);
@@ -897,9 +1075,9 @@ export function Comments() {
   const patch = useCallback((id: string, change: Partial<CommentDto>) => {
     setPage(current => ({
       ...current,
-      comments: current.comments.map(c => (c.id === id
-        ? { ...c, ...change }
-        : { ...c, replies: c.replies.map(r => (r.id === id ? { ...r, ...change } : r)) })),
+      comments: current.comments.map(c =>
+        c.id === id ? { ...c, ...change } : { ...c, replies: c.replies.map(r => (r.id === id ? { ...r, ...change } : r)) },
+      ),
     }));
   }, []);
 
@@ -907,18 +1085,16 @@ export function Comments() {
     setPage(current => ({
       ...current,
       me: me ?? current.me,
-      comments: current.comments.map(c => (c.id === parentId || c.replies.some(r => r.id === parentId)
-        ? { ...c, replies: [...c.replies, reply] }
-        : c)),
+      comments: current.comments.map(c =>
+        c.id === parentId || c.replies.some(r => r.id === parentId) ? { ...c, replies: [...c.replies, reply] } : c,
+      ),
     }));
   }, []);
 
   const remove = useCallback((id: string) => {
     setPage(current => ({
       ...current,
-      comments: current.comments
-        .filter(c => c.id !== id)
-        .map(c => ({ ...c, replies: c.replies.filter(r => r.id !== id) })),
+      comments: current.comments.filter(c => c.id !== id).map(c => ({ ...c, replies: c.replies.filter(r => r.id !== id) })),
     }));
   }, []);
 
@@ -940,7 +1116,7 @@ export function Comments() {
       <SectionHeading
         Icon={MessagesSquare}
         title="Comentarios"
-        aside={(
+        aside={
           <button
             type="button"
             onClick={() => void refresh()}
@@ -949,17 +1125,16 @@ export function Comments() {
           >
             <RefreshCw className="h-4 w-4" aria-hidden="true" />
           </button>
-        )}
+        }
       />
-      <p className="-mt-2 mb-4 max-w-2xl text-sm text-slate-600">
-        Lo que escribas aquí es público.
-      </p>
+      <p className="-mt-2 mb-4 max-w-2xl text-sm text-slate-600">Lo que escribas aquí es público.</p>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,3fr)]">
         <div className="min-w-0">
-          {status === 'ready' && (page.canPost
-            ? <Composer author={author} onNick={setNick} onPosted={addComment} draftKey={STORAGE_DRAFT} />
-            : (
+          {status === 'ready' &&
+            (page.canPost ? (
+              <Composer author={author} onNick={setNick} onPosted={addComment} draftKey={STORAGE_DRAFT} />
+            ) : (
               <p className="flex items-start gap-2 rounded-2xl bg-amber-50 p-4 text-sm text-amber-950 ring-1 ring-inset ring-amber-200">
                 <Clock3 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 Los comentarios abren pronto. Por ahora solo se pueden leer.
@@ -967,11 +1142,17 @@ export function Comments() {
             ))}
 
           <div className="mt-4">
-            {status === 'loading' && <p className="rounded-2xl bg-white p-6 text-center text-sm text-slate-600 ring-1 ring-slate-200">Cargando comentarios</p>}
+            {status === 'loading' && (
+              <p className="rounded-2xl bg-white p-6 text-center text-sm text-slate-600 ring-1 ring-slate-200">Cargando comentarios</p>
+            )}
             {status === 'error' && (
               <div className="rounded-2xl bg-white p-6 text-center ring-1 ring-slate-200">
                 <p className="mb-3 text-sm text-slate-700">No se pudieron cargar los comentarios.</p>
-                <button type="button" onClick={() => void refresh()} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3.5 text-sm font-bold text-brand-700 ring-1 ring-inset ring-blue-200 hover:bg-blue-50">
+                <button
+                  type="button"
+                  onClick={() => void refresh()}
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3.5 text-sm font-bold text-brand-700 ring-1 ring-inset ring-blue-200 hover:bg-blue-50"
+                >
                   <RefreshCw className="h-4 w-4" aria-hidden="true" /> Intentar de nuevo
                 </button>
               </div>

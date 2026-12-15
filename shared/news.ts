@@ -20,7 +20,10 @@ export const newsImageUrl = (id: number) => `/api/news/media/${id}`;
 
 // Enlaces de video que se muestran como tarjeta con botón de reproducir.
 export function videoLink(text: string): { href: string; host: string } | null {
-  const match = /https:\/\/(?:www\.|m\.)?(youtube\.com\/(?:watch\?v=|shorts\/|live\/)[\w-]+|youtu\.be\/[\w-]+|drive\.google\.com\/file\/d\/[\w-]+|vimeo\.com\/\d+)[^\s)]*/.exec(text);
+  const match =
+    /https:\/\/(?:www\.|m\.)?(youtube\.com\/(?:watch\?v=|shorts\/|live\/)[\w-]+|youtu\.be\/[\w-]+|drive\.google\.com\/file\/d\/[\w-]+|vimeo\.com\/\d+)[^\s)]*/.exec(
+      text,
+    );
   if (!match) return null;
   const host = /drive\.google/.test(match[0]) ? 'Google Drive' : /vimeo/.test(match[0]) ? 'Vimeo' : 'YouTube';
   return { href: match[0], host };
@@ -48,7 +51,10 @@ const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F​-‏‪-‮⁦-
 // Con fotos, el texto puede quedar vacío (como una foto sola en un canal).
 export function cleanNewsBody(value: unknown, withImages = false): { body: string } | { error: string } {
   if (typeof value !== 'string') return { error: 'Escribe el aviso.' };
-  const body = value.replace(/\r\n?/g, '\n').replace(/\n{4,}/g, '\n\n\n').trim();
+  const body = value
+    .replace(/\r\n?/g, '\n')
+    .replace(/\n{4,}/g, '\n\n\n')
+    .trim();
   if (!body && !withImages) return { error: 'Escribe el aviso o agrega una foto.' };
   if (body.length > NEWS_MAX) return { error: `El aviso es muy largo: máximo ${NEWS_MAX} caracteres.` };
   if (CONTROL.test(body)) return { error: 'El aviso tiene caracteres no permitidos.' };
@@ -59,10 +65,7 @@ export function cleanNewsBody(value: unknown, withImages = false): { body: strin
   return { body };
 }
 
-export type NewsPart =
-  | { kind: 'text'; text: string }
-  | { kind: 'bold'; text: string }
-  | { kind: 'link'; text: string; href: string };
+export type NewsPart = { kind: 'text'; text: string } | { kind: 'bold'; text: string } | { kind: 'link'; text: string; href: string };
 
 // Formato al estilo WhatsApp: *negrita*, [texto](https://...) y enlaces https sueltos.
 // Devuelve piezas de texto; quien las dibuja nunca las interpreta como HTML.

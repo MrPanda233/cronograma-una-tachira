@@ -10,10 +10,36 @@ export const EVAL_KIND_LABEL: Record<EvalKind, string> = {
 };
 
 // Colores de etiqueta disponibles. Las clases reales están en src/lib/colors.ts.
-export const COLOR_NAMES = ['slate', 'blue', 'emerald', 'teal', 'orange', 'purple', 'rose', 'indigo', 'amber', 'cyan', 'lime', 'pink'] as const;
+export const COLOR_NAMES = [
+  'slate',
+  'blue',
+  'emerald',
+  'teal',
+  'orange',
+  'purple',
+  'rose',
+  'indigo',
+  'amber',
+  'cyan',
+  'lime',
+  'pink',
+] as const;
 export type ColorName = (typeof COLOR_NAMES)[number];
 
-export const CAREER_ICONS = ['hardhat', 'wrench', 'graduation', 'flask', 'calculator', 'laptop', 'briefcase', 'book', 'building', 'heart', 'scale', 'leaf'] as const;
+export const CAREER_ICONS = [
+  'hardhat',
+  'wrench',
+  'graduation',
+  'flask',
+  'calculator',
+  'laptop',
+  'briefcase',
+  'book',
+  'building',
+  'heart',
+  'scale',
+  'leaf',
+] as const;
 export type CareerIcon = (typeof CAREER_ICONS)[number];
 
 export const FEATURED_ICONS = ['laptop', 'book', 'globe', 'file', 'calendar', 'video'] as const;
@@ -149,8 +175,7 @@ export const isoWeek = (date: string) => {
   return Math.ceil(((d.getTime() - yearStart) / 86400000 + 1) / 7);
 };
 
-export const activeSubjects = (career: Career) =>
-  career.semesters.find(s => s.id === career.activeSemester)?.subjects ?? [];
+export const activeSubjects = (career: Career) => career.semesters.find(s => s.id === career.activeSemester)?.subjects ?? [];
 
 // Busca la asignatura de una evaluación: primero en el semestre en curso de sus carreras.
 export function findSubject(content: SiteContent, code: string, careerIds?: string[]): Subject | undefined {
@@ -226,7 +251,8 @@ function email(value: unknown, path: string, optional = false): string | undefin
 
 function int(value: unknown, path: string, min: number, max: number): number {
   const n = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
-  if (typeof n !== 'number' || !Number.isInteger(n) || n < min || n > max) return bad(path, `debe ser un número entero entre ${min} y ${max}`);
+  if (typeof n !== 'number' || !Number.isInteger(n) || n < min || n > max)
+    return bad(path, `debe ser un número entero entre ${min} y ${max}`);
   return n;
 }
 
@@ -399,10 +425,16 @@ function concept(value: unknown, path: string): Concept {
     name: text(o.name, `${path} nombre`, 80),
     what: text(o.what, `${path} explicación`, 600, { multiline: true }),
     example: text(o.example, `${path} ejemplo`, 600, { multiline: true }),
-    steps: list(o.steps, `${path} pasos`, 8, (v, p) => {
-      const s = obj(v, p);
-      return { title: text(s.title, `${p} título`, 60), detail: text(s.detail, `${p} detalle`, 300, { multiline: true }) };
-    }, 1),
+    steps: list(
+      o.steps,
+      `${path} pasos`,
+      8,
+      (v, p) => {
+        const s = obj(v, p);
+        return { title: text(s.title, `${p} título`, 60), detail: text(s.detail, `${p} detalle`, 300, { multiline: true }) };
+      },
+      1,
+    ),
   };
 }
 

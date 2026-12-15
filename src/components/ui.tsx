@@ -17,15 +17,18 @@ export const useUi = () => useContext(UiContext);
 export function StatusBadge({ days, verb }: { days: number; verb?: string }) {
   const soon = days <= 7;
   const Icon: LucideIcon = days === 0 ? AlarmClock : soon ? Clock : CalendarClock;
-  const className = days === 0
-    ? 'bg-red-600 text-white'
-    : soon
-      ? 'bg-amber-100 text-amber-900 ring-1 ring-inset ring-amber-300'
-      : 'bg-blue-50 text-blue-900 ring-1 ring-inset ring-blue-200';
+  const className =
+    days === 0
+      ? 'bg-red-600 text-white'
+      : soon
+        ? 'bg-amber-100 text-amber-900 ring-1 ring-inset ring-amber-300'
+        : 'bg-blue-50 text-blue-900 ring-1 ring-inset ring-blue-200';
   const when = days === 0 ? 'hoy' : days === 1 ? 'mañana' : `en ${days} días`;
   const label = verb ? `${verb} ${when}` : when;
   return (
-    <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold first-letter:uppercase ${className}`}>
+    <span
+      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold first-letter:uppercase ${className}`}
+    >
       <Icon className="h-3.5 w-3.5" aria-hidden="true" /> <span className="first-letter:uppercase">{label}</span>
     </span>
   );
@@ -53,7 +56,10 @@ export function SectionHeading({ Icon, title, aside }: { Icon: LucideIcon; title
 
 export function EmailLink({ email, className = '' }: { email: string; className?: string }) {
   return (
-    <a href={`mailto:${email}`} className={`[overflow-wrap:anywhere] text-brand-700 underline decoration-brand-700/30 underline-offset-2 hover:decoration-brand-700 ${className}`}>
+    <a
+      href={`mailto:${email}`}
+      className={`[overflow-wrap:anywhere] text-brand-700 underline decoration-brand-700/30 underline-offset-2 hover:decoration-brand-700 ${className}`}
+    >
       {email}
     </a>
   );
@@ -61,9 +67,8 @@ export function EmailLink({ email, className = '' }: { email: string; className?
 
 export function CopyButton({ text, label, tone = 'light' }: { text: string; label?: string; tone?: 'light' | 'dark' }) {
   const { copy, copied } = useUi();
-  const toneClass = tone === 'dark'
-    ? 'text-blue-200 hover:bg-white/10 hover:text-white'
-    : 'text-slate-500 hover:bg-blue-50 hover:text-brand-700';
+  const toneClass =
+    tone === 'dark' ? 'text-blue-200 hover:bg-white/10 hover:text-white' : 'text-slate-500 hover:bg-blue-50 hover:text-brand-700';
   return (
     <button
       onClick={() => copy(text, label)}
@@ -71,15 +76,23 @@ export function CopyButton({ text, label, tone = 'light' }: { text: string; labe
       aria-label={`Copiar ${text}`}
       title="Copiar"
     >
-      {copied === text
-        ? <Check className={`h-4 w-4 ${tone === 'dark' ? 'text-emerald-400' : 'text-emerald-600'}`} aria-hidden="true" />
-        : <Copy className="h-4 w-4" aria-hidden="true" />}
+      {copied === text ? (
+        <Check className={`h-4 w-4 ${tone === 'dark' ? 'text-emerald-400' : 'text-emerald-600'}`} aria-hidden="true" />
+      ) : (
+        <Copy className="h-4 w-4" aria-hidden="true" />
+      )}
     </button>
   );
 }
 
 // Selector de opciones (carrera, semestre, tema). El resaltado se desliza entre opciones.
-export function Chips<T extends string>({ value, options, onChange, id, label }: {
+export function Chips<T extends string>({
+  value,
+  options,
+  onChange,
+  id,
+  label,
+}: {
   value: T;
   options: { id: T; label: string; hint?: string }[];
   onChange: (id: T) => void;
@@ -105,7 +118,9 @@ export function Chips<T extends string>({ value, options, onChange, id, label }:
               />
             )}
             <span className="relative">{opt.label}</span>
-            {opt.hint && <span className={`relative ml-1.5 text-xs font-normal ${active ? 'text-blue-100' : 'text-slate-500'}`}>{opt.hint}</span>}
+            {opt.hint && (
+              <span className={`relative ml-1.5 text-xs font-normal ${active ? 'text-blue-100' : 'text-slate-500'}`}>{opt.hint}</span>
+            )}
           </button>
         );
       })}

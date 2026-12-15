@@ -77,18 +77,44 @@ export async function saveContent(env: Env, input: unknown, baseVersion: number,
   const text = summary ?? describeChanges(current, content);
 
   // La condición en el UPDATE evita que dos guardados simultáneos se pisen.
-  const statements = current.version === 0
-    ? [env.DB.prepare(`INSERT INTO content (id, version, data, updated_at, updated_by) VALUES (1, ?, ?, ?, ?)`).bind(version, data, now, username)]
-    : [env.DB.prepare(`UPDATE content SET version = ?, data = ?, updated_at = ?, updated_by = ? WHERE id = 1 AND version = ?`).bind(version, data, now, username, current.version)];
+  const statements =
+    current.version === 0
+      ? [
+          env.DB.prepare(`INSERT INTO content (id, version, data, updated_at, updated_by) VALUES (1, ?, ?, ?, ?)`).bind(
+            version,
+            data,
+            now,
+            username,
+          ),
+        ]
+      : [
+          env.DB.prepare(`UPDATE content SET version = ?, data = ?, updated_at = ?, updated_by = ? WHERE id = 1 AND version = ?`).bind(
+            version,
+            data,
+            now,
+            username,
+            current.version,
+          ),
+        ];
   const [result] = await env.DB.batch(statements);
   if (result.meta.changes === 0) return { conflict: true as const, version: await currentVersion(env) };
 
   await env.DB.batch([
     // El contenido original queda en el historial para poder volver a él.
     ...(current.version === 0
-      ? [env.DB.prepare(`INSERT OR IGNORE INTO content_history (version, data, saved_at, saved_by, summary) VALUES (0, ?, ?, 'sistema', 'Contenido inicial del sitio')`).bind(JSON.stringify(current), now)]
+      ? [
+          env.DB.prepare(
+            `INSERT OR IGNORE INTO content_history (version, data, saved_at, saved_by, summary) VALUES (0, ?, ?, 'sistema', 'Contenido inicial del sitio')`,
+          ).bind(JSON.stringify(current), now),
+        ]
       : []),
-    env.DB.prepare(`INSERT OR REPLACE INTO content_history (version, data, saved_at, saved_by, summary) VALUES (?, ?, ?, ?, ?)`).bind(version, data, now, username, text),
+    env.DB.prepare(`INSERT OR REPLACE INTO content_history (version, data, saved_at, saved_by, summary) VALUES (?, ?, ?, ?, ?)`).bind(
+      version,
+      data,
+      now,
+      username,
+      text,
+    ),
     env.DB.prepare(`DELETE FROM content_history WHERE version <= ?`).bind(version - HISTORY_KEEP),
   ]);
   return { conflict: false as const, content, summary: text };

@@ -3,8 +3,24 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { lazyPage } from '../lib/lazy';
 import {
-  CalendarDays, CircleHelp, ExternalLink, GraduationCap, History, LayoutDashboard, Link2, Loader2, LogOut, Megaphone, MessagesSquare,
-  Save, Settings2, ShieldCheck, Undo2, UserCog, Users, type LucideIcon,
+  CalendarDays,
+  CircleHelp,
+  ExternalLink,
+  GraduationCap,
+  History,
+  LayoutDashboard,
+  Link2,
+  Loader2,
+  LogOut,
+  Megaphone,
+  MessagesSquare,
+  Save,
+  Settings2,
+  ShieldCheck,
+  Undo2,
+  UserCog,
+  Users,
+  type LucideIcon,
 } from 'lucide-react';
 import { PASSWORD_MIN, type AdminMe, type AdminUser } from '../../shared/admin';
 import { ContentError, validateContent, type SiteContent } from '../../shared/content';
@@ -25,7 +41,18 @@ const Comments = lazyPage(() => import('./sections/Comments'));
 const HistoryView = lazyPage(() => import('./sections/History'));
 const Account = lazyPage(() => import('./sections/Account'));
 
-export type SectionId = 'inicio' | 'general' | 'carreras' | 'cronograma' | 'asesores' | 'enlaces' | 'ayuda' | 'novedades' | 'comentarios' | 'historial' | 'cuenta';
+export type SectionId =
+  | 'inicio'
+  | 'general'
+  | 'carreras'
+  | 'cronograma'
+  | 'asesores'
+  | 'enlaces'
+  | 'ayuda'
+  | 'novedades'
+  | 'comentarios'
+  | 'historial'
+  | 'cuenta';
 
 const SECTIONS: { id: SectionId; label: string; Icon: LucideIcon; group: '' | 'Contenido' | 'Comunidad' | 'Sistema' }[] = [
   { id: 'inicio', label: 'Inicio', Icon: LayoutDashboard, group: '' },
@@ -58,7 +85,9 @@ function AuthShell({ title, children }: { title: string; children: ReactNode }) 
           </span>
           <h1 className="text-xl font-extrabold tracking-tight">{title}</h1>
         </div>
-        <div className="rounded-2xl bg-white p-5 shadow-[0_1px_2px_rgba(15,34,58,0.06),0_12px_32px_-16px_rgba(15,34,58,0.25)] ring-1 ring-slate-200">{children}</div>
+        <div className="rounded-2xl bg-white p-5 shadow-[0_1px_2px_rgba(15,34,58,0.06),0_12px_32px_-16px_rgba(15,34,58,0.25)] ring-1 ring-slate-200">
+          {children}
+        </div>
       </div>
     </div>
   );
@@ -66,7 +95,11 @@ function AuthShell({ title, children }: { title: string; children: ReactNode }) 
 
 function FormError({ message }: { message: string }) {
   if (!message) return null;
-  return <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm font-bold text-red-800 ring-1 ring-inset ring-red-200">{message}</p>;
+  return (
+    <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm font-bold text-red-800 ring-1 ring-inset ring-red-200">
+      {message}
+    </p>
+  );
 }
 
 function Login({ onIn, onForgot }: { onIn: (user: AdminUser) => void; onForgot: () => void }) {
@@ -81,7 +114,10 @@ function Login({ onIn, onForgot }: { onIn: (user: AdminUser) => void; onForgot: 
     setBusy(true);
     setError('');
     try {
-      const { user } = await api<{ user: AdminUser }>('login', { method: 'POST', body: { username: username.trim(), password, ...captcha } });
+      const { user } = await api<{ user: AdminUser }>('login', {
+        method: 'POST',
+        body: { username: username.trim(), password, ...captcha },
+      });
       onIn(user);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo entrar.');
@@ -98,9 +134,13 @@ function Login({ onIn, onForgot }: { onIn: (user: AdminUser) => void; onForgot: 
         <Text label="Contraseña" type="password" value={password} onChange={setPassword} autoComplete="current-password" maxLength={200} />
         <Captcha round={round} onChange={setCaptcha} />
         <FormError message={error} />
-        <Button type="submit" tone="primary" busy={busy} className="w-full" disabled={!username || !password || !captcha}>Entrar</Button>
+        <Button type="submit" tone="primary" busy={busy} className="w-full" disabled={!username || !password || !captcha}>
+          Entrar
+        </Button>
       </form>
-      <button type="button" onClick={onForgot} className="mt-3 min-h-11 text-sm font-bold text-brand-700 hover:underline">Crear una cuenta o recuperar el acceso</button>
+      <button type="button" onClick={onForgot} className="mt-3 min-h-11 text-sm font-bold text-brand-700 hover:underline">
+        Crear una cuenta o recuperar el acceso
+      </button>
     </AuthShell>
   );
 }
@@ -119,15 +159,26 @@ function Setup({ me, onIn, onBack }: { me: AdminMe; onIn: (user: AdminUser) => v
     return (
       <AuthShell title={title}>
         <div className="space-y-3 text-sm leading-relaxed text-slate-700">
-          <p>Hace falta el <strong>código de instalación</strong>. Lo crea quien administra la cuenta de Cloudflare:</p>
+          <p>
+            Hace falta el <strong>código de instalación</strong>. Lo crea quien administra la cuenta de Cloudflare:
+          </p>
           <ol className="list-decimal space-y-1 pl-5">
-            <li>Workers y Pages: abrir <strong>cronograma-una-tachira</strong>.</li>
+            <li>
+              Workers y Pages: abrir <strong>cronograma-una-tachira</strong>.
+            </li>
             <li>Settings, Variables and Secrets, Add.</li>
-            <li>Tipo <strong>Secret</strong>, nombre <code className="rounded bg-slate-100 px-1">ADMIN_SETUP_CODE</code>, valor de 16 caracteres o más.</li>
+            <li>
+              Tipo <strong>Secret</strong>, nombre <code className="rounded bg-slate-100 px-1">ADMIN_SETUP_CODE</code>, valor de 16
+              caracteres o más.
+            </li>
             <li>Guardar y recargar esta página.</li>
           </ol>
         </div>
-        {onBack && <Button tone="ghost" className="mt-4" onClick={onBack}>Volver</Button>}
+        {onBack && (
+          <Button tone="ghost" className="mt-4" onClick={onBack}>
+            Volver
+          </Button>
+        )}
       </AuthShell>
     );
   }
@@ -141,7 +192,10 @@ function Setup({ me, onIn, onBack }: { me: AdminMe; onIn: (user: AdminUser) => v
     setBusy(true);
     setError('');
     try {
-      const { user } = await api<{ user: AdminUser }>('setup', { method: 'POST', body: { code: form.code, name: form.name, username: form.username, password: form.password, ...captcha } });
+      const { user } = await api<{ user: AdminUser }>('setup', {
+        method: 'POST',
+        body: { code: form.code, name: form.name, username: form.username, password: form.password, ...captcha },
+      });
       onIn(user);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo guardar.');
@@ -161,16 +215,49 @@ function Setup({ me, onIn, onBack }: { me: AdminMe; onIn: (user: AdminUser) => v
         </p>
         <Text label="Código de instalación" type="password" value={form.code} onChange={set('code')} autoComplete="off" maxLength={200} />
         <Text label="Nombre" value={form.name} onChange={set('name')} placeholder="Tu nombre" maxLength={60} />
-        <Text label="Usuario" value={form.username} onChange={v => set('username')(v.toLowerCase().replace(/\s/g, ''))} autoComplete="username" placeholder="admin" maxLength={32} hint="Minúsculas, números, punto o guion." />
-        <Text label="Contraseña" type="password" value={form.password} onChange={set('password')} autoComplete="new-password" maxLength={200} hint={`Al menos ${PASSWORD_MIN} caracteres. Mejor una frase que solo tú recuerdes.`} />
-        <Text label="Repite la contraseña" type="password" value={form.repeat} onChange={set('repeat')} autoComplete="new-password" maxLength={200} />
+        <Text
+          label="Usuario"
+          value={form.username}
+          onChange={v => set('username')(v.toLowerCase().replace(/\s/g, ''))}
+          autoComplete="username"
+          placeholder="admin"
+          maxLength={32}
+          hint="Minúsculas, números, punto o guion."
+        />
+        <Text
+          label="Contraseña"
+          type="password"
+          value={form.password}
+          onChange={set('password')}
+          autoComplete="new-password"
+          maxLength={200}
+          hint={`Al menos ${PASSWORD_MIN} caracteres. Mejor una frase que solo tú recuerdes.`}
+        />
+        <Text
+          label="Repite la contraseña"
+          type="password"
+          value={form.repeat}
+          onChange={set('repeat')}
+          autoComplete="new-password"
+          maxLength={200}
+        />
         <Captcha round={round} onChange={setCaptcha} />
         <FormError message={error} />
-        <Button type="submit" tone="primary" busy={busy} className="w-full" disabled={!form.code || !form.username || !form.password || !form.name || !captcha}>
+        <Button
+          type="submit"
+          tone="primary"
+          busy={busy}
+          className="w-full"
+          disabled={!form.code || !form.username || !form.password || !form.name || !captcha}
+        >
           {recovering ? 'Guardar y entrar' : 'Crear y entrar'}
         </Button>
       </form>
-      {onBack && <Button tone="ghost" className="mt-3" onClick={onBack}>Volver</Button>}
+      {onBack && (
+        <Button tone="ghost" className="mt-3" onClick={onBack}>
+          Volver
+        </Button>
+      )}
     </AuthShell>
   );
 }
@@ -181,9 +268,15 @@ type ToastState = { id: number; text: string; tone: 'ok' | 'error' } | null;
 
 function Toast({ toast }: { toast: ToastState }) {
   return (
-    <div className="pointer-events-none fixed inset-x-3 top-3 z-[100] flex justify-end sm:inset-x-auto sm:right-5 sm:top-5" aria-live="polite">
+    <div
+      className="pointer-events-none fixed inset-x-3 top-3 z-[100] flex justify-end sm:inset-x-auto sm:right-5 sm:top-5"
+      aria-live="polite"
+    >
       {toast && (
-        <p key={toast.id} className={`admin-toast max-w-sm rounded-xl px-4 py-3 text-sm font-bold text-white shadow-[0_12px_32px_-12px_rgba(8,34,56,0.6)] ${toast.tone === 'error' ? 'bg-red-800' : 'bg-brand-950'}`}>
+        <p
+          key={toast.id}
+          className={`admin-toast max-w-sm rounded-xl px-4 py-3 text-sm font-bold text-white shadow-[0_12px_32px_-12px_rgba(8,34,56,0.6)] ${toast.tone === 'error' ? 'bg-red-800' : 'bg-brand-950'}`}
+        >
           {toast.text}
         </p>
       )}
@@ -208,10 +301,13 @@ function Dashboard({ user, onOut }: { user: AdminUser; onOut: () => void }) {
     toastTimer.current = window.setTimeout(() => setToast(null), 3200);
   }, []);
 
-  const handleError = useCallback((err: unknown) => {
-    if (err instanceof ApiError && err.status === 401) onOut();
-    else notify(err instanceof Error ? err.message : 'Algo falló.', 'error');
-  }, [notify, onOut]);
+  const handleError = useCallback(
+    (err: unknown) => {
+      if (err instanceof ApiError && err.status === 401) onOut();
+      else notify(err instanceof Error ? err.message : 'Algo falló.', 'error');
+    },
+    [notify, onOut],
+  );
 
   const load = useCallback(async () => {
     setLoadError('');
@@ -227,7 +323,9 @@ function Dashboard({ user, onOut }: { user: AdminUser; onOut: () => void }) {
     }
   }, [onOut]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   useEffect(() => {
     const onHash = () => setSection(sectionFromHash());
@@ -274,7 +372,10 @@ function Dashboard({ user, onOut }: { user: AdminUser; onOut: () => void }) {
     setSaving(true);
     setSaveError('');
     try {
-      const { content } = await api<{ content: SiteContent }>('content', { method: 'PUT', body: { baseVersion: saved.version, content: draft } });
+      const { content } = await api<{ content: SiteContent }>('content', {
+        method: 'PUT',
+        body: { baseVersion: saved.version, content: draft },
+      });
       replaceContent(content);
       notify(`Guardado. Ya se ve en el sitio (versión ${content.version}).`);
     } catch (err) {
@@ -312,11 +413,17 @@ function Dashboard({ user, onOut }: { user: AdminUser; onOut: () => void }) {
         type="button"
         onClick={() => go(s.id)}
         aria-current={active ? 'page' : undefined}
-        className={compact
-          ? `inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-bold ${active ? 'bg-brand-700 text-white' : 'text-slate-600 hover:bg-slate-100'}`
-          : `flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-bold transition-colors ${active ? 'bg-white text-brand-800 shadow-[0_1px_2px_rgba(15,34,58,0.08)] ring-1 ring-slate-200' : 'text-slate-600 hover:bg-white/70 hover:text-ink'}`}
+        className={
+          compact
+            ? `inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-bold ${active ? 'bg-brand-700 text-white' : 'text-slate-600 hover:bg-slate-100'}`
+            : `flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-bold transition-colors ${active ? 'bg-white text-brand-800 shadow-[0_1px_2px_rgba(15,34,58,0.08)] ring-1 ring-slate-200' : 'text-slate-600 hover:bg-white/70 hover:text-ink'}`
+        }
       >
-        <s.Icon className={`h-4 w-4 shrink-0 ${!compact && active ? 'text-brand-700' : ''} ${!compact && !active ? 'text-slate-500' : ''}`} aria-hidden="true" /> {s.label}
+        <s.Icon
+          className={`h-4 w-4 shrink-0 ${!compact && active ? 'text-brand-700' : ''} ${!compact && !active ? 'text-slate-500' : ''}`}
+          aria-hidden="true"
+        />{' '}
+        {s.label}
       </button>
     );
   };
@@ -338,15 +445,27 @@ function Dashboard({ user, onOut }: { user: AdminUser; onOut: () => void }) {
           </div>
           <div className="flex items-center gap-1">
             <Clock />
-            <a href="/" target="_blank" rel="noopener" className="inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-bold text-brand-700 hover:bg-blue-50">
+            <a
+              href="/"
+              target="_blank"
+              rel="noopener"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-bold text-brand-700 hover:bg-blue-50"
+            >
               <ExternalLink className="h-4 w-4" aria-hidden="true" /> <span className="hidden sm:inline">Ver sitio</span>
             </a>
-            <button type="button" onClick={() => void logout()} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-bold text-slate-700 hover:bg-slate-100">
+            <button
+              type="button"
+              onClick={() => void logout()}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-bold text-slate-700 hover:bg-slate-100"
+            >
               <LogOut className="h-4 w-4" aria-hidden="true" /> <span className="hidden sm:inline">Salir</span>
             </button>
           </div>
         </div>
-        <nav aria-label="Secciones del panel" className="scrollbar-none flex gap-1 overflow-x-auto border-t border-slate-100 px-3 py-2 lg:hidden">
+        <nav
+          aria-label="Secciones del panel"
+          className="scrollbar-none flex gap-1 overflow-x-auto border-t border-slate-100 px-3 py-2 lg:hidden"
+        >
           {SECTIONS.map(s => navButton(s, true))}
         </nav>
       </header>
@@ -375,7 +494,13 @@ function Dashboard({ user, onOut }: { user: AdminUser; onOut: () => void }) {
             </div>
           ) : (
             <DraftContext.Provider value={draftApi}>
-              <Suspense fallback={<div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-slate-400" aria-label="Cargando" /></div>}>
+              <Suspense
+                fallback={
+                  <div className="flex justify-center py-16">
+                    <Loader2 className="h-6 w-6 animate-spin text-slate-400" aria-label="Cargando" />
+                  </div>
+                }
+              >
                 {section === 'inicio' && <Overview go={go} onError={handleError} dirty={dirty} name={user.name} />}
                 {section === 'general' && <General />}
                 {section === 'carreras' && <Careers />}
@@ -385,7 +510,9 @@ function Dashboard({ user, onOut }: { user: AdminUser; onOut: () => void }) {
                 {section === 'ayuda' && <HelpEditor />}
                 {section === 'novedades' && <News onError={handleError} />}
                 {section === 'comentarios' && <Comments onError={handleError} />}
-                {section === 'historial' && <HistoryView dirty={dirty} currentVersion={saved?.version ?? 0} onRestored={replaceContent} onError={handleError} />}
+                {section === 'historial' && (
+                  <HistoryView dirty={dirty} currentVersion={saved?.version ?? 0} onRestored={replaceContent} onError={handleError} />
+                )}
                 {section === 'cuenta' && <Account onError={handleError} onOut={onOut} />}
               </Suspense>
             </DraftContext.Provider>
@@ -398,17 +525,37 @@ function Dashboard({ user, onOut }: { user: AdminUser; onOut: () => void }) {
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_-16px_rgba(15,34,58,0.35)] backdrop-blur">
           <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
             <div className="min-w-0 text-sm" role="status">
-              {saveError
-                ? <p className="font-bold text-red-800">{saveError}</p>
-                : <p className="font-bold text-ink">Tienes cambios sin guardar. <span className="font-normal text-slate-600">Nadie los ve hasta que guardes.</span></p>}
+              {saveError ? (
+                <p className="font-bold text-red-800">{saveError}</p>
+              ) : (
+                <p className="font-bold text-ink">
+                  Tienes cambios sin guardar. <span className="font-normal text-slate-600">Nadie los ve hasta que guardes.</span>
+                </p>
+              )}
             </div>
             <div className="flex shrink-0 gap-2">
               {conflict ? (
-                <Button tone="primary" onClick={() => void load()}>Recargar la versión nueva</Button>
+                <Button tone="primary" onClick={() => void load()}>
+                  Recargar la versión nueva
+                </Button>
               ) : (
                 <>
-                  <Button tone="ghost" Icon={Undo2} disabled={saving || !dirty} onClick={() => { if (saved) { setDraft(saved); setSaveError(''); } }}>Descartar</Button>
-                  <Button tone="primary" Icon={Save} busy={saving} disabled={!dirty} onClick={() => void save()}>Guardar cambios</Button>
+                  <Button
+                    tone="ghost"
+                    Icon={Undo2}
+                    disabled={saving || !dirty}
+                    onClick={() => {
+                      if (saved) {
+                        setDraft(saved);
+                        setSaveError('');
+                      }
+                    }}
+                  >
+                    Descartar
+                  </Button>
+                  <Button tone="primary" Icon={Save} busy={saving} disabled={!dirty} onClick={() => void save()}>
+                    Guardar cambios
+                  </Button>
                 </>
               )}
             </div>
@@ -430,7 +577,9 @@ export default function AdminApp() {
     robots.name = 'robots';
     robots.content = 'noindex, nofollow';
     document.head.appendChild(robots);
-    api<AdminMe>('me').then(setMe).catch(err => setError(err instanceof Error ? err.message : 'No se pudo conectar.'));
+    api<AdminMe>('me')
+      .then(setMe)
+      .catch(err => setError(err instanceof Error ? err.message : 'No se pudo conectar.'));
   }, []);
 
   if (error) {
@@ -442,7 +591,11 @@ export default function AdminApp() {
     );
   }
   if (!me) {
-    return <div className="flex min-h-screen items-center justify-center bg-canvas"><Loader2 className="h-6 w-6 animate-spin text-slate-400" aria-label="Cargando" /></div>;
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-canvas">
+        <Loader2 className="h-6 w-6 animate-spin text-slate-400" aria-label="Cargando" />
+      </div>
+    );
   }
 
   const signIn = (user: AdminUser) => {

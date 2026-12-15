@@ -7,20 +7,20 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/admin"]
+    "run_worker_first": ["/api/*", "/admin"],
   },
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "cronograma-comentarios",
-      "database_id": "4ac44f88-9057-4779-ac98-14517d259739"
-    }
+      "database_id": "4ac44f88-9057-4779-ac98-14517d259739",
+    },
   ],
   "vars": {
     // Interruptor para cerrar los comentarios sin tocar el código: "false".
     "COMMENTS_OPEN": "true",
     // Reportes de personas distintas para retirar un comentario automáticamente.
-    "REPORT_LIMIT": "3"
+    "REPORT_LIMIT": "3",
   },
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
 }

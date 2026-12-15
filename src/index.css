@@ -1,5 +1,5 @@
-@import "tailwindcss";
-@import "@fontsource-variable/atkinson-hyperlegible-next";
+@import 'tailwindcss';
+@import '@fontsource-variable/atkinson-hyperlegible-next';
 
 @theme {
   /* Atkinson Hyperlegible: distingue bien I, l y 1 (códigos como "Obj II.1" y fechas). */
@@ -27,17 +27,22 @@ html {
 
 /* iOS acerca la página si un campo tiene letra menor de 16 px. */
 @media (pointer: coarse) {
-  input, textarea, select {
+  input,
+  textarea,
+  select {
     font-size: 16px;
   }
 }
 
-button, a, [role="button"] {
+button,
+a,
+[role='button'] {
   touch-action: manipulation;
 }
 
 /* El texto de un control no se selecciona al mantener pulsado; el contenido sí. */
-button, [role="tab"] {
+button,
+[role='tab'] {
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
@@ -55,7 +60,8 @@ button:not(:disabled):active {
 
 /* Tarjeta roja: titila cuando hoy hay una entrega o una publicación. */
 @keyframes alerta-hoy {
-  0%, 100% {
+  0%,
+  100% {
     background-color: #991b1b;
     box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.65);
   }
@@ -72,11 +78,22 @@ button:not(:disabled):active {
 }
 
 @keyframes captcha-error {
-  0%, 100% { transform: translateX(0); }
-  20% { transform: translateX(-6px); }
-  40% { transform: translateX(6px); }
-  60% { transform: translateX(-4px); }
-  80% { transform: translateX(4px); }
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-6px);
+  }
+  40% {
+    transform: translateX(6px);
+  }
+  60% {
+    transform: translateX(-4px);
+  }
+  80% {
+    transform: translateX(4px);
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -95,8 +112,14 @@ button:not(:disabled):active {
 
 /* Aviso del panel de administración. */
 @keyframes admin-toast {
-  from { opacity: 0; transform: translateY(-8px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -107,9 +130,17 @@ button:not(:disabled):active {
 
 /* Contador de novedades sin ver: entra con un pequeño rebote; cambia de número con un pulso corto. */
 @keyframes news-badge {
-  0% { opacity: 0; transform: scale(0.5); }
-  60% { opacity: 1; transform: scale(1.15); }
-  100% { transform: scale(1); }
+  0% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -120,41 +151,97 @@ button:not(:disabled):active {
 
 /* Saludo del panel: las palabras aparecen una a una, de borroso a nítido, y la chispa gira al entrar. */
 @keyframes greet-word {
-  from { opacity: 0; transform: translateY(6px); filter: blur(6px); }
-  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
 }
 @keyframes greet-wave {
-  0% { opacity: 0; transform: scale(0.4) rotate(0deg); }
-  15% { opacity: 1; transform: scale(1) rotate(0deg); }
-  30% { transform: rotate(16deg); }
-  45% { transform: rotate(-8deg); }
-  60% { transform: rotate(14deg); }
-  75% { transform: rotate(-4deg); }
-  90% { transform: rotate(8deg); }
-  100% { transform: rotate(0deg); }
+  0% {
+    opacity: 0;
+    transform: scale(0.4) rotate(0deg);
+  }
+  15% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+  30% {
+    transform: rotate(16deg);
+  }
+  45% {
+    transform: rotate(-8deg);
+  }
+  60% {
+    transform: rotate(14deg);
+  }
+  75% {
+    transform: rotate(-4deg);
+  }
+  90% {
+    transform: rotate(8deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
 }
 @keyframes greet-sub {
-  from { opacity: 0; transform: translateY(4px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 /* Calendario de los campos de fecha. */
 @keyframes date-pop {
-  from { opacity: 0; transform: translateY(-4px) scale(0.97); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .greet-word { animation: greet-word 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
-  .greet-wave { animation: greet-wave 1.4s ease-in-out both; transform-origin: 70% 75%; }
-  .greet-sub { animation: greet-sub 0.4s cubic-bezier(0.22, 1, 0.36, 1) both; }
-  .date-pop { animation: date-pop 0.16s cubic-bezier(0.22, 1, 0.36, 1); transform-origin: top left; }
+  .greet-word {
+    animation: greet-word 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .greet-wave {
+    animation: greet-wave 1.4s ease-in-out both;
+    transform-origin: 70% 75%;
+  }
+  .greet-sub {
+    animation: greet-sub 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .date-pop {
+    animation: date-pop 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+    transform-origin: top left;
+  }
 }
 
 /* Lista desplegable propia (Dropdown). */
 @keyframes dropdown-pop {
-  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .dropdown-pop { animation: dropdown-pop 0.14s cubic-bezier(0.22, 1, 0.36, 1); }
+  .dropdown-pop {
+    animation: dropdown-pop 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+  }
 }

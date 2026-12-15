@@ -6,16 +6,106 @@ import { MAX_BODY, MIN_BODY } from '../shared/comments';
 // Palabras completas (sin acentos, ñ escrita como "ny"). Se compara palabra por palabra
 // para no bloquear palabras normales como "computadora" o "disputa".
 const BANNED = [
-  'mierda', 'mierdas', 'puta', 'putas', 'puto', 'putos', 'putita', 'putazo', 'putear', 'hijueputa', 'hijoputa', 'hijodeputa', 'hdp',
-  'mamaguevo', 'mamaguebo', 'mamahuevo', 'mamawebo', 'mamawevo', 'mmg', 'mmgv', 'mmgvo', 'marico', 'marica', 'maricon', 'maricos', 'maricas', 'maricones',
-  'verga', 'vergas', 'vergacion', 'vergajo', 'conyo', 'conyazo', 'conyaza', 'conyoetumadre', 'conchetumadre', 'pendejo', 'pendeja', 'pendejos', 'pendejas', 'pendejada',
-  'gueva', 'guevon', 'guevona', 'huevon', 'huevona', 'webon', 'culo', 'culos', 'culiar', 'culear', 'culero', 'cojones', 'cojudo', 'cojuda',
-  'cabron', 'cabrona', 'cabrones', 'joder', 'jodete', 'jodido', 'jodida', 'nojoda', 'pinga', 'pingon', 'tetas', 'tetona', 'chupame', 'mamame', 'mamada',
-  'porno', 'porn', 'xxx', 'zorra', 'zorras', 'perra', 'perras', 'idiota', 'idiotas', 'imbecil', 'imbeciles', 'estupido', 'estupida', 'tarado', 'tarada', 'retrasado', 'retrasada',
-  'gonorrea', 'malparido', 'malparida', 'fuck', 'fucking', 'shit', 'bitch', 'asshole', 'dick', 'pussy',
+  'mierda',
+  'mierdas',
+  'puta',
+  'putas',
+  'puto',
+  'putos',
+  'putita',
+  'putazo',
+  'putear',
+  'hijueputa',
+  'hijoputa',
+  'hijodeputa',
+  'hdp',
+  'mamaguevo',
+  'mamaguebo',
+  'mamahuevo',
+  'mamawebo',
+  'mamawevo',
+  'mmg',
+  'mmgv',
+  'mmgvo',
+  'marico',
+  'marica',
+  'maricon',
+  'maricos',
+  'maricas',
+  'maricones',
+  'verga',
+  'vergas',
+  'vergacion',
+  'vergajo',
+  'conyo',
+  'conyazo',
+  'conyaza',
+  'conyoetumadre',
+  'conchetumadre',
+  'pendejo',
+  'pendeja',
+  'pendejos',
+  'pendejas',
+  'pendejada',
+  'gueva',
+  'guevon',
+  'guevona',
+  'huevon',
+  'huevona',
+  'webon',
+  'culo',
+  'culos',
+  'culiar',
+  'culear',
+  'culero',
+  'cojones',
+  'cojudo',
+  'cojuda',
+  'cabron',
+  'cabrona',
+  'cabrones',
+  'joder',
+  'jodete',
+  'jodido',
+  'jodida',
+  'nojoda',
+  'pinga',
+  'pingon',
+  'tetas',
+  'tetona',
+  'chupame',
+  'mamame',
+  'mamada',
+  'porno',
+  'porn',
+  'xxx',
+  'zorra',
+  'zorras',
+  'perra',
+  'perras',
+  'idiota',
+  'idiotas',
+  'imbecil',
+  'imbeciles',
+  'estupido',
+  'estupida',
+  'tarado',
+  'tarada',
+  'retrasado',
+  'retrasada',
+  'gonorrea',
+  'malparido',
+  'malparida',
+  'fuck',
+  'fucking',
+  'shit',
+  'bitch',
+  'asshole',
+  'dick',
+  'pussy',
 ];
 
-const LEET: Record<string, string> = { '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't', '@': 'a', '$': 's' };
+const LEET: Record<string, string> = { '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't', '@': 'a', $: 's' };
 
 const collapse = (word: string) => word.replace(/(.)\1+/g, '$1');
 
@@ -36,18 +126,24 @@ export function tokens(text: string): string[] {
   const joined: string[] = [];
   let run = '';
   for (const word of words) {
-    if (word.length === 1) { run += word; continue; }
-    if (run) { joined.push(run); run = ''; }
+    if (word.length === 1) {
+      run += word;
+      continue;
+    }
+    if (run) {
+      joined.push(run);
+      run = '';
+    }
     joined.push(word);
   }
   if (run) joined.push(run);
   return joined;
 }
 
-export const hasBannedWord = (text: string) =>
-  tokens(text).some(w => BANNED_RAW.has(w) || BANNED_COLLAPSED.has(collapse(w)));
+export const hasBannedWord = (text: string) => tokens(text).some(w => BANNED_RAW.has(w) || BANNED_COLLAPSED.has(collapse(w)));
 
-const LINK = /(https?:\/\/|www\.|[a-z0-9-]+\.(com|net|org|ve|edu|gov|info|io|co|ly|app|xyz|site|online|click|link|top|shop|store)\b|t\.me\/|wa\.me\/|@[a-z0-9_])/i;
+const LINK =
+  /(https?:\/\/|www\.|[a-z0-9-]+\.(com|net|org|ve|edu|gov|info|io|co|ly|app|xyz|site|online|click|link|top|shop|store)\b|t\.me\/|wa\.me\/|@[a-z0-9_])/i;
 const LONG_NUMBER = /(?:\d[\s.\-]?){7,}/;
 const REPEATED = /(.)\1{7,}/u;
 // Etiquetas HTML, protocolos de script, eventos, entidades, plantillas y SQL.

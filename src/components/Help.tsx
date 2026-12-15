@@ -1,7 +1,20 @@
 import { useId, useMemo, useState, type ReactNode } from 'react';
 import { AnimatePresence, m } from 'motion/react';
 import {
-  ArrowRight, Check, ChevronDown, CircleHelp, ExternalLink, FileText, Lightbulb, Link2, Mail, MessageCircle, Paperclip, Send, ShieldCheck, X,
+  ArrowRight,
+  Check,
+  ChevronDown,
+  CircleHelp,
+  ExternalLink,
+  FileText,
+  Lightbulb,
+  Link2,
+  Mail,
+  MessageCircle,
+  Paperclip,
+  Send,
+  ShieldCheck,
+  X,
 } from 'lucide-react';
 import { activeSubjects } from '../../shared/content';
 import { useContent } from '../content/ContentContext';
@@ -33,7 +46,9 @@ function StepFlow({ steps }: { steps: { title: string; detail: string }[] }) {
                     transition={{ type: 'spring', stiffness: 500, damping: 38 }}
                   />
                 )}
-                <span className={`relative flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs tabular-nums transition-colors ${i <= active ? 'bg-brand-700 text-white' : 'bg-slate-100 text-slate-600'}`}>
+                <span
+                  className={`relative flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs tabular-nums transition-colors ${i <= active ? 'bg-brand-700 text-white' : 'bg-slate-100 text-slate-600'}`}
+                >
                   {i < active ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : i + 1}
                 </span>
                 <span className={`relative leading-snug ${current ? 'text-brand-800' : 'text-slate-600'}`}>{step.title}</span>
@@ -78,8 +93,20 @@ function StepFlow({ steps }: { steps: { title: string; detail: string }[] }) {
 
 const MR_DEMO = [
   { objective: 'Objetivo 1', mine: 'Resultado: 42', mr: 'Resultado: 42', ok: true, note: 'Coincide: objetivo logrado.' },
-  { objective: 'Objetivo 2', mine: 'Resultado: 18, sin explicar', mr: 'Resultado: 18, con cada paso justificado', ok: false, note: 'Faltó justificar los pasos.' },
-  { objective: 'Objetivo 3', mine: 'Usé la fórmula correcta', mr: 'Fórmula correcta y unidades', ok: true, note: 'Coincide en lo esencial.' },
+  {
+    objective: 'Objetivo 2',
+    mine: 'Resultado: 18, sin explicar',
+    mr: 'Resultado: 18, con cada paso justificado',
+    ok: false,
+    note: 'Faltó justificar los pasos.',
+  },
+  {
+    objective: 'Objetivo 3',
+    mine: 'Usé la fórmula correcta',
+    mr: 'Fórmula correcta y unidades',
+    ok: true,
+    note: 'Coincide en lo esencial.',
+  },
 ];
 
 function MrCompare() {
@@ -140,7 +167,10 @@ function ConceptExplorer() {
           label="Elegir concepto"
           value={selected}
           options={concepts.map(c => ({ id: c.id, label: c.short }))}
-          onChange={id => { setSelected(id); notify('Tema seleccionado', concepts.find(c => c.id === id)!.name); }}
+          onChange={id => {
+            setSelected(id);
+            notify('Tema seleccionado', concepts.find(c => c.id === id)!.name);
+          }}
         />
       </div>
       <div className="rounded-2xl bg-white p-4 ring-1 ring-slate-200 sm:p-5">
@@ -178,7 +208,8 @@ const SEGMENT_STYLES = [
   'bg-rose-100 text-rose-900',
 ];
 
-const inputClass = 'min-h-11 w-full rounded-xl bg-white px-3 text-base text-ink ring-1 ring-inset ring-slate-300 transition-shadow focus:outline-none focus:ring-2 focus:ring-brand-600 sm:text-sm';
+const inputClass =
+  'min-h-11 w-full rounded-xl bg-white px-3 text-base text-ink ring-1 ring-inset ring-slate-300 transition-shadow focus:outline-none focus:ring-2 focus:ring-brand-600 sm:text-sm';
 
 function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
   return (
@@ -234,9 +265,17 @@ function EmailBuilder() {
   const cleanCedula = cedula.replace(/\D/g, '');
 
   const segments = [
-    { text: subject.code, label: 'Código de la asignatura', help: 'Está en el pensum y en el cronograma. Es lo primero que ve quien recibe tu correo.' },
+    {
+      text: subject.code,
+      label: 'Código de la asignatura',
+      help: 'Está en el pensum y en el cronograma. Es lo primero que ve quien recibe tu correo.',
+    },
     { text: evalValue, label: 'Evaluación', help: 'Lo que estás entregando: TP1, TP2, TSP1 o el objetivo que te pidan.' },
-    { text: cleanName || 'Nombre', label: 'Tu nombre', help: 'Escríbelo igual que en tu inscripción. El nombre va en el asunto, no en el archivo.' },
+    {
+      text: cleanName || 'Nombre',
+      label: 'Tu nombre',
+      help: 'Escríbelo igual que en tu inscripción. El nombre va en el asunto, no en el archivo.',
+    },
     { text: cleanCedula || 'Cédula', label: 'Tu cédula', help: 'Solo números, sin puntos y sin la V.' },
     { text: lapso, label: 'Lapso', help: 'El lapso en curso. Cambia cada semestre.' },
   ];
@@ -253,7 +292,8 @@ function EmailBuilder() {
     <section className="mb-10">
       <SectionHeading Icon={Mail} title="Arma tu correo de entrega" />
       <p className="-mt-2 mb-4 max-w-2xl text-sm text-slate-600">
-        Llena los datos y el correo se escribe solo. Tu nombre y tu cédula no se guardan ni se envían a ningún lado: todo pasa en tu teléfono.
+        Llena los datos y el correo se escribe solo. Tu nombre y tu cédula no se guardan ni se envían a ningún lado: todo pasa en tu
+        teléfono.
       </p>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
@@ -263,23 +303,59 @@ function EmailBuilder() {
             label="Elegir carrera"
             value={careerId}
             options={withSubjects.map(c => ({ id: c.id, label: c.id }))}
-            onChange={id => { setCareerId(id); setCode(activeSubjects(withSubjects.find(c => c.id === id)!)[0].code); }}
+            onChange={id => {
+              setCareerId(id);
+              setCode(activeSubjects(withSubjects.find(c => c.id === id)!)[0].code);
+            }}
           />
           <Field label="Asignatura">
-            <Dropdown label="Asignatura" value={subject.code} onChange={setCode} options={subjects.map(s => ({ value: s.code, label: `${s.code} ${s.name}` }))} />
+            <Dropdown
+              label="Asignatura"
+              value={subject.code}
+              onChange={setCode}
+              options={subjects.map(s => ({ value: s.code, label: `${s.code} ${s.name}` }))}
+            />
           </Field>
           <Field label="Evaluación">
-            <Dropdown label="Evaluación" value={evalValue} onChange={setEvalChoice} options={evalOptions.map(o => ({ value: o, label: o }))} />
+            <Dropdown
+              label="Evaluación"
+              value={evalValue}
+              onChange={setEvalChoice}
+              options={evalOptions.map(o => ({ value: o, label: o }))}
+            />
           </Field>
           <Field label="Tu nombre">
-            <input value={name} onChange={e => setName(e.target.value)} autoComplete="off" placeholder="María Pérez" maxLength={80} className={inputClass} />
+            <input
+              value={name}
+              onChange={e => setName(e.target.value)}
+              autoComplete="off"
+              placeholder="María Pérez"
+              maxLength={80}
+              className={inputClass}
+            />
           </Field>
           <Field label="Tu cédula" hint="Solo números, sin puntos.">
-            <input value={cedula} onChange={e => setCedula(e.target.value)} inputMode="numeric" autoComplete="off" placeholder="12345678" maxLength={12} className={inputClass} />
+            <input
+              value={cedula}
+              onChange={e => setCedula(e.target.value)}
+              inputMode="numeric"
+              autoComplete="off"
+              placeholder="12345678"
+              maxLength={12}
+              className={inputClass}
+            />
           </Field>
           {byLink && (
             <Field label="Enlace de tu trabajo" hint="Comparte el documento para que el asesor pueda abrirlo y pega aquí el enlace.">
-              <input value={link} onChange={e => setLink(e.target.value)} inputMode="url" autoComplete="off" placeholder="https://docs.google.com/..." maxLength={500} className={inputClass} />
+              <input
+                value={link}
+                onChange={e => setLink(e.target.value)}
+                inputMode="url"
+                autoComplete="off"
+                placeholder="https://docs.google.com/..."
+                maxLength={500}
+                className={inputClass}
+              />
             </Field>
           )}
         </div>
@@ -298,7 +374,9 @@ function EmailBuilder() {
                     aria-pressed={segment === i}
                     className={`rounded-md px-1.5 py-1 transition-shadow ${SEGMENT_STYLES[i]} ${segment === i ? 'ring-2 ring-brand-600' : ''}`}
                   >
-                    <m.span key={seg.text} initial={{ opacity: 0.4 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }}>{seg.text}</m.span>
+                    <m.span key={seg.text} initial={{ opacity: 0.4 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }}>
+                      {seg.text}
+                    </m.span>
                   </button>
                 </span>
               ))}
@@ -328,9 +406,13 @@ function EmailBuilder() {
                 transition={{ duration: 0.18, ease: EASE_OUT }}
                 className="rounded-xl bg-slate-50 px-3 py-2 leading-relaxed text-slate-700"
               >
-                {segment === null
-                  ? 'Toca cada parte del asunto para ver qué significa.'
-                  : <><strong className="text-ink">{segments[segment].label}.</strong> {segments[segment].help}</>}
+                {segment === null ? (
+                  'Toca cada parte del asunto para ver qué significa.'
+                ) : (
+                  <>
+                    <strong className="text-ink">{segments[segment].label}.</strong> {segments[segment].help}
+                  </>
+                )}
               </m.p>
             </AnimatePresence>
           </div>
@@ -340,10 +422,13 @@ function EmailBuilder() {
             aria-disabled={!ready}
             className={`mt-3 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold transition-colors ${ready ? 'bg-brand-700 text-white hover:bg-brand-800' : 'cursor-not-allowed bg-slate-100 text-slate-500'}`}
           >
-            <Send className="h-4 w-4" aria-hidden="true" /> {ready ? 'Abrir en mi correo' : byLink ? 'Completa tus datos y el enlace' : 'Escribe tu nombre y tu cédula'}
+            <Send className="h-4 w-4" aria-hidden="true" />{' '}
+            {ready ? 'Abrir en mi correo' : byLink ? 'Completa tus datos y el enlace' : 'Escribe tu nombre y tu cédula'}
           </a>
           <p className="mt-2 text-xs text-slate-500">
-            {byLink ? 'El enlace ya va dentro del mensaje. Cada objetivo va en un correo aparte.' : 'El PDF lo adjuntas tú antes de enviar. Si tu asesor pide otro formato, usa el suyo.'}
+            {byLink
+              ? 'El enlace ya va dentro del mensaje. Cada objetivo va en un correo aparte.'
+              : 'El PDF lo adjuntas tú antes de enviar. Si tu asesor pide otro formato, usa el suyo.'}
           </p>
         </div>
       </div>
@@ -366,7 +451,12 @@ function EmailBuilder() {
 
 function Ext({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-bold text-brand-700 underline decoration-brand-700/30 underline-offset-2 hover:decoration-brand-700">
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex items-center gap-1 font-bold text-brand-700 underline decoration-brand-700/30 underline-offset-2 hover:decoration-brand-700"
+    >
       {children} <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
     </a>
   );
@@ -380,7 +470,11 @@ export function RichText({ text }: { text: string }) {
   for (const match of text.matchAll(re)) {
     const at = match.index ?? 0;
     if (at > last) parts.push(text.slice(last, at));
-    parts.push(<Ext key={at} href={match[2]}>{match[1]}</Ext>);
+    parts.push(
+      <Ext key={at} href={match[2]}>
+        {match[1]}
+      </Ext>,
+    );
     last = at + match[0].length;
   }
   if (last < text.length) parts.push(text.slice(last));
@@ -405,7 +499,11 @@ function Faq() {
                 className="flex min-h-14 w-full items-center justify-between gap-3 px-4 py-3 text-left font-bold text-ink transition-colors hover:bg-blue-50/60"
               >
                 {item.q}
-                <m.span animate={{ rotate: isOpen ? 180 : 0 }} transition={{ duration: 0.2, ease: EASE_OUT }} className="shrink-0 text-slate-500">
+                <m.span
+                  animate={{ rotate: isOpen ? 180 : 0 }}
+                  transition={{ duration: 0.2, ease: EASE_OUT }}
+                  className="shrink-0 text-slate-500"
+                >
                   <ChevronDown className="h-5 w-5" aria-hidden="true" />
                 </m.span>
               </button>
@@ -418,7 +516,9 @@ function Faq() {
                     transition={{ duration: 0.24, ease: EASE_OUT }}
                     className="overflow-hidden"
                   >
-                    <p className="max-w-3xl whitespace-pre-line px-4 pb-4 text-sm leading-relaxed text-slate-700"><RichText text={item.a} /></p>
+                    <p className="max-w-3xl whitespace-pre-line px-4 pb-4 text-sm leading-relaxed text-slate-700">
+                      <RichText text={item.a} />
+                    </p>
                   </m.div>
                 )}
               </AnimatePresence>
@@ -434,7 +534,10 @@ function Faq() {
             <strong className="text-ink">¿Sigues con dudas?</strong> Pregúntale a tu asesor o deja tu pregunta en los comentarios.
           </p>
         </div>
-        <a href="#comentarios" className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl px-3.5 text-sm font-bold text-brand-700 ring-1 ring-inset ring-blue-200 transition-colors hover:bg-blue-50">
+        <a
+          href="#comentarios"
+          className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl px-3.5 text-sm font-bold text-brand-700 ring-1 ring-inset ring-blue-200 transition-colors hover:bg-blue-50"
+        >
           <MessageCircle className="h-4 w-4" aria-hidden="true" /> Ir a los comentarios
         </a>
       </div>

@@ -2,7 +2,18 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { lazyPage } from './lib/lazy';
 import { AnimatePresence, LazyMotion, MotionConfig, m } from 'motion/react';
 import {
-  BookOpen, CalendarClock, CalendarDays, Check, CircleHelp, Clock, GraduationCap, Info, Mail, Megaphone, MessagesSquare, Users,
+  BookOpen,
+  CalendarClock,
+  CalendarDays,
+  Check,
+  CircleHelp,
+  Clock,
+  GraduationCap,
+  Info,
+  Mail,
+  Megaphone,
+  MessagesSquare,
+  Users,
   type LucideIcon,
 } from 'lucide-react';
 import type { Career } from '../shared/content';
@@ -56,8 +67,15 @@ function LiveClock() {
     return () => clearInterval(timer);
   }, []);
   const text = new Intl.DateTimeFormat('es-VE', {
-    timeZone: 'America/Caracas', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
-    hour: 'numeric', minute: 'numeric', second: 'numeric', hour12: true,
+    timeZone: 'America/Caracas',
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: 'numeric',
+    second: 'numeric',
+    hour12: true,
   }).format(now);
   return <time className="tabular-nums">{text}</time>;
 }
@@ -71,7 +89,6 @@ export default function App() {
   const [toast, setToast] = useState<{ id: number; title: string; subtitle: string } | null>(null);
   const navRef = useRef<HTMLElement>(null);
   const news = useNews();
-
 
   // La fecha de referencia cambia a medianoche (hora de Venezuela).
   useEffect(() => {
@@ -100,16 +117,19 @@ export default function App() {
     setToast({ id: Date.now(), title, subtitle });
   }, []);
 
-  const copy = useCallback(async (text: string, label = 'Correo copiado exitosamente') => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(text);
-      notify(label, text);
-      setTimeout(() => setCopied(null), 2000);
-    } catch {
-      notify('No se pudo copiar, selecciónalo a mano', text);
-    }
-  }, [notify]);
+  const copy = useCallback(
+    async (text: string, label = 'Correo copiado exitosamente') => {
+      try {
+        await navigator.clipboard.writeText(text);
+        setCopied(text);
+        notify(label, text);
+        setTimeout(() => setCopied(null), 2000);
+      } catch {
+        notify('No se pudo copiar, selecciónalo a mano', text);
+      }
+    },
+    [notify],
+  );
 
   const ui = useMemo(() => ({ notify, copy, copied }), [notify, copy, copied]);
 
@@ -128,9 +148,10 @@ export default function App() {
   const openCareer = careerId ? api.career(careerId) : undefined;
   const shownTab: Tab = careerId && !openCareer ? 'cronograma' : activeTab;
 
-  const careerLine = careers.length <= 3
-    ? listFormat.format(careers.map(c => `${c.name} (${c.id})`))
-    : `${careers.length} carreras del Centro Local Táchira`;
+  const careerLine =
+    careers.length <= 3
+      ? listFormat.format(careers.map(c => `${c.name} (${c.id})`))
+      : `${careers.length} carreras del Centro Local Táchira`;
 
   const underline = (
     <m.span
@@ -154,8 +175,12 @@ export default function App() {
         <span className="lg:hidden">{tab.short}</span>
         <span className="hidden lg:inline">{tab.label}</span>
         {tab.id === 'novedades' && news.unread > 0 && !active && (
-          <span key={news.unread} className="news-badge ml-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-[0.6875rem] font-bold tabular-nums text-white">
-            {news.unread > 9 ? '9+' : news.unread}<span className="sr-only"> {news.unread === 1 ? 'aviso nuevo' : 'avisos nuevos'}</span>
+          <span
+            key={news.unread}
+            className="news-badge ml-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-[0.6875rem] font-bold tabular-nums text-white"
+          >
+            {news.unread > 9 ? '9+' : news.unread}
+            <span className="sr-only"> {news.unread === 1 ? 'aviso nuevo' : 'avisos nuevos'}</span>
           </span>
         )}
         {active && underline}
@@ -168,9 +193,11 @@ export default function App() {
       <MotionConfig reducedMotion="user">
         <UiContext.Provider value={ui}>
           <div className="relative min-h-screen w-full max-w-full overflow-x-hidden bg-canvas font-sans text-ink antialiased">
-
             {/* NOTIFICACIÓN FLOTANTE */}
-            <div className="pointer-events-none fixed inset-x-3 top-[max(0.75rem,env(safe-area-inset-top))] z-[100] flex justify-end sm:inset-x-auto sm:right-5 sm:top-5" aria-live="polite">
+            <div
+              className="pointer-events-none fixed inset-x-3 top-[max(0.75rem,env(safe-area-inset-top))] z-[100] flex justify-end sm:inset-x-auto sm:right-5 sm:top-5"
+              aria-live="polite"
+            >
               <AnimatePresence>
                 {toast && (
                   <m.div
@@ -201,16 +228,13 @@ export default function App() {
             {/* CABECERA */}
             <header className="w-full bg-gradient-to-br from-brand-800 to-brand-600 px-4 pb-8 pt-7 text-center text-white sm:px-6 md:pb-10 md:pt-9">
               <GraduationCap className="mx-auto mb-3 h-9 w-9 text-blue-100" strokeWidth={1.75} aria-hidden="true" />
-              <h1 className="text-balance text-[1.75rem] font-extrabold leading-tight tracking-tight sm:text-4xl">
-                {content.site.title}
-              </h1>
-              <p className="mt-1 text-base font-bold text-blue-100 sm:text-lg">Lapso {content.lapso.id}{api.semesterLabel ? `, ${api.semesterLabel}` : ''}</p>
-              <p className="mx-auto mt-3 max-w-xl text-balance text-sm text-blue-50 sm:text-base">
-                {content.site.tagline}
+              <h1 className="text-balance text-[1.75rem] font-extrabold leading-tight tracking-tight sm:text-4xl">{content.site.title}</h1>
+              <p className="mt-1 text-base font-bold text-blue-100 sm:text-lg">
+                Lapso {content.lapso.id}
+                {api.semesterLabel ? `, ${api.semesterLabel}` : ''}
               </p>
-              <p className="mx-auto mt-1 max-w-xl text-balance text-xs text-blue-100/90 sm:text-sm">
-                {careerLine}
-              </p>
+              <p className="mx-auto mt-3 max-w-xl text-balance text-sm text-blue-50 sm:text-base">{content.site.tagline}</p>
+              <p className="mx-auto mt-1 max-w-xl text-balance text-xs text-blue-100/90 sm:text-sm">{careerLine}</p>
 
               <div className="mt-5 flex flex-col items-center justify-center gap-2 sm:flex-row sm:flex-wrap">
                 <div className="inline-flex items-center gap-2 rounded-full bg-brand-950/30 px-3.5 py-1.5 text-xs font-bold text-cyan-100 ring-1 ring-inset ring-white/15 sm:text-sm">
@@ -218,7 +242,9 @@ export default function App() {
                 </div>
                 <div className="inline-flex items-center gap-2 rounded-full bg-amber-400/15 px-3.5 py-1.5 text-xs text-amber-50 ring-1 ring-inset ring-amber-200/30 sm:text-sm">
                   <CalendarClock className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span className="text-balance">Atención: <strong>{content.site.attention}</strong></span>
+                  <span className="text-balance">
+                    Atención: <strong>{content.site.attention}</strong>
+                  </span>
                 </div>
               </div>
             </header>
@@ -234,8 +260,15 @@ export default function App() {
             </div>
 
             {/* PESTAÑAS */}
-            <nav ref={navRef} className="sticky top-0 z-30 w-full border-b border-slate-200 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/85" aria-label="Secciones">
-              <div data-scroll-x className="scrollbar-none mx-auto flex max-w-6xl justify-between gap-0.5 overflow-x-auto overscroll-x-contain px-2 [mask-image:linear-gradient(to_right,transparent,black_10px,black_calc(100%-22px),transparent)] sm:justify-center sm:gap-2 sm:px-4 sm:[mask-image:none]">
+            <nav
+              ref={navRef}
+              className="sticky top-0 z-30 w-full border-b border-slate-200 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/85"
+              aria-label="Secciones"
+            >
+              <div
+                data-scroll-x
+                className="scrollbar-none mx-auto flex max-w-6xl justify-between gap-0.5 overflow-x-auto overscroll-x-contain px-2 [mask-image:linear-gradient(to_right,transparent,black_10px,black_calc(100%-22px),transparent)] sm:justify-center sm:gap-2 sm:px-4 sm:[mask-image:none]"
+              >
                 {renderTab(TABS[0])}
                 <CareerMenu careers={careers} activeId={openCareer?.id ?? null} onSelect={selectCareer} underline={underline} />
                 {TABS.slice(1).map(renderTab)}
@@ -269,13 +302,18 @@ export default function App() {
               <div className="mx-auto max-w-6xl px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-8 sm:px-6">
                 <div className="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
                   <div className="max-w-xl space-y-2 text-sm leading-relaxed">
-                    <p className="text-base font-bold text-white">{content.site.title}, lapso {content.lapso.id}</p>
+                    <p className="text-base font-bold text-white">
+                      {content.site.title}, lapso {content.lapso.id}
+                    </p>
                     <p className="whitespace-pre-line">{content.site.footer}</p>
                   </div>
                   <div className="space-y-1 text-sm md:text-right">
                     <p>Envía copia de cada entrega al correo de la sede:</p>
                     <div className="flex items-center gap-1 md:justify-end">
-                      <a href={`mailto:${content.site.sedeEmail}`} className="inline-flex items-center gap-1.5 font-bold text-white underline decoration-blue-300/50 underline-offset-4 [overflow-wrap:anywhere] hover:decoration-white">
+                      <a
+                        href={`mailto:${content.site.sedeEmail}`}
+                        className="inline-flex items-center gap-1.5 font-bold text-white underline decoration-blue-300/50 underline-offset-4 [overflow-wrap:anywhere] hover:decoration-white"
+                      >
                         <Mail className="h-4 w-4 shrink-0" aria-hidden="true" /> {content.site.sedeEmail}
                       </a>
                       <CopyButton text={content.site.sedeEmail} tone="dark" />

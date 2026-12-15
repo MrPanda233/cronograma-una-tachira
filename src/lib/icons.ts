@@ -1,5 +1,16 @@
 import {
-  BookOpen, BriefcaseBusiness, Building2, Calculator, FlaskConical, GraduationCap, HardHat, HeartPulse, Laptop, Leaf, Scale, Wrench,
+  BookOpen,
+  BriefcaseBusiness,
+  Building2,
+  Calculator,
+  FlaskConical,
+  GraduationCap,
+  HardHat,
+  HeartPulse,
+  Laptop,
+  Leaf,
+  Scale,
+  Wrench,
   type LucideIcon,
 } from 'lucide-react';
 import type { CareerIcon } from '../../shared/content';

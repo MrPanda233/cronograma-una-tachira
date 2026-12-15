@@ -7,7 +7,10 @@ const FLAG = 'recarga-por-version';
 export function lazyPage<T extends ComponentType<never>>(load: () => Promise<{ default: T }>) {
   return lazy(() =>
     load().then(
-      module => { sessionStorage.removeItem(FLAG); return module; },
+      module => {
+        sessionStorage.removeItem(FLAG);
+        return module;
+      },
       error => {
         if (!sessionStorage.getItem(FLAG)) {
           sessionStorage.setItem(FLAG, '1');

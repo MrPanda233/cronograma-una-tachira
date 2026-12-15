@@ -5,14 +5,9 @@ import { EMOJI_GROUPS } from '../data/emojis';
 // Los emojis son imágenes propias para que se vean igual en cualquier teléfono.
 const stripVariation = (char: string) => (char.includes('‍') ? char : char.replace(/️/g, ''));
 
-const emojiUrl = (char: string) =>
-  `/emoji/${[...stripVariation(char)].map(c => c.codePointAt(0)?.toString(16)).join('-')}.svg`;
+const emojiUrl = (char: string) => `/emoji/${[...stripVariation(char)].map(c => c.codePointAt(0)?.toString(16)).join('-')}.svg`;
 
-const KNOWN = new Set([
-  ...EMOJI_GROUPS.flatMap(group => group.emojis),
-  ...NICKS.map(nick => nick.emoji),
-  ...REACTIONS,
-].map(stripVariation));
+const KNOWN = new Set([...EMOJI_GROUPS.flatMap(group => group.emojis), ...NICKS.map(nick => nick.emoji), ...REACTIONS].map(stripVariation));
 
 export function Emoji({ char, className = 'h-5 w-5' }: { char: string; className?: string }) {
   return (
@@ -43,9 +38,13 @@ export function EmojiText({ text }: { text: string }) {
 
   return (
     <>
-      {parts.map((part, index) => (typeof part === 'string'
-        ? <span key={index}>{part}</span>
-        : <Emoji key={index} char={part.emoji} className="mx-px h-[1.2em] w-[1.2em]" />))}
+      {parts.map((part, index) =>
+        typeof part === 'string' ? (
+          <span key={index}>{part}</span>
+        ) : (
+          <Emoji key={index} char={part.emoji} className="mx-px h-[1.2em] w-[1.2em]" />
+        ),
+      )}
     </>
   );
 }

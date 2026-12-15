@@ -21,9 +21,14 @@ function SubjectRow({ subject }: { subject: Subject }) {
           </p>
           <div className="mt-1 text-sm text-slate-700">
             <span className="font-bold">{advisor.name}</span>
-            {advisor.email
-              ? <span className="ml-1 inline-flex items-center"><EmailLink email={advisor.email} className="text-xs" /><CopyButton text={advisor.email} /></span>
-              : <span className="ml-1 text-xs text-slate-500">(correo por confirmar)</span>}
+            {advisor.email ? (
+              <span className="ml-1 inline-flex items-center">
+                <EmailLink email={advisor.email} className="text-xs" />
+                <CopyButton text={advisor.email} />
+              </span>
+            ) : (
+              <span className="ml-1 text-xs text-slate-500">(correo por confirmar)</span>
+            )}
           </div>
           {subject.note && (
             <p className="mt-1.5 flex max-w-2xl items-start gap-1.5 rounded-lg bg-blue-50 px-2.5 py-2 text-xs leading-relaxed text-blue-950">
@@ -37,7 +42,12 @@ function SubjectRow({ subject }: { subject: Subject }) {
           )}
           {central && (
             <p className="text-xs text-slate-600">
-              Corrige TP y TSP en nivel central: <span className="font-bold">{central.name}</span>{central.email && <>, <EmailLink email={central.email} /></>}
+              Corrige TP y TSP en nivel central: <span className="font-bold">{central.name}</span>
+              {central.email && (
+                <>
+                  , <EmailLink email={central.email} />
+                </>
+              )}
             </p>
           )}
         </div>
@@ -99,13 +109,22 @@ export function CareerView({ career, today }: { career: Career; today: string })
               <GraduationCap className="h-5 w-5 shrink-0 text-brand-700" aria-hidden="true" />
               {career.name} ({career.id})
             </h2>
-            <p className="text-sm text-slate-600">{career.totalUC} U.C. en total. Máximo {career.maxUC} U.C. por semestre.</p>
+            <p className="text-sm text-slate-600">
+              {career.totalUC} U.C. en total. Máximo {career.maxUC} U.C. por semestre.
+            </p>
           </div>
-          {career.plansFolder && <div className="flex flex-wrap gap-2">
-            <a href={career.plansFolder} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-bold text-brand-700 ring-1 ring-inset ring-blue-200 transition-colors hover:bg-blue-50">
-              <FolderDown className="h-4 w-4" aria-hidden="true" /> Todos los planes
-            </a>
-          </div>}
+          {career.plansFolder && (
+            <div className="flex flex-wrap gap-2">
+              <a
+                href={career.plansFolder}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-bold text-brand-700 ring-1 ring-inset ring-blue-200 transition-colors hover:bg-blue-50"
+              >
+                <FolderDown className="h-4 w-4" aria-hidden="true" /> Todos los planes
+              </a>
+            </div>
+          )}
         </div>
       </section>
 
@@ -135,17 +154,26 @@ export function CareerView({ career, today }: { career: Career; today: string })
           transition={{ duration: 0.22, ease: EASE_OUT }}
         >
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="text-base font-bold text-ink">{semester.label}{isActive ? `, lapso ${lapso}` : ''}</h3>
-            <p className="text-sm tabular-nums text-slate-600">{semester.subjects.length} asignaturas, {totalUC} U.C.</p>
+            <h3 className="text-base font-bold text-ink">
+              {semester.label}
+              {isActive ? `, lapso ${lapso}` : ''}
+            </h3>
+            <p className="text-sm tabular-nums text-slate-600">
+              {semester.subjects.length} asignaturas, {totalUC} U.C.
+            </p>
           </div>
           {semester.note && <p className="mb-3 max-w-3xl text-sm text-slate-600">{semester.note}</p>}
 
           {semester.subjects.length > 0 ? (
             <ul className="mb-8 divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
-              {semester.subjects.map(subject => <SubjectRow key={subject.code} subject={subject} />)}
+              {semester.subjects.map(subject => (
+                <SubjectRow key={subject.code} subject={subject} />
+              ))}
             </ul>
           ) : (
-            <p className="mb-8 rounded-2xl bg-white p-6 text-center text-sm text-slate-600 ring-1 ring-slate-200">Este semestre todavía no tiene asignaturas cargadas.</p>
+            <p className="mb-8 rounded-2xl bg-white p-6 text-center text-sm text-slate-600 ring-1 ring-slate-200">
+              Este semestre todavía no tiene asignaturas cargadas.
+            </p>
           )}
 
           {isActive && (

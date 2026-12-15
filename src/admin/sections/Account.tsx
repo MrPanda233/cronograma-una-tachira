@@ -13,7 +13,9 @@ export default function Account({ onError, onOut }: { onError: (err: unknown) =>
   const [sessions, setSessions] = useState<SessionInfo[] | null>(null);
 
   const loadSessions = useCallback(() => {
-    api<{ sessions: SessionInfo[] }>('sessions').then(r => setSessions(r.sessions)).catch(onError);
+    api<{ sessions: SessionInfo[] }>('sessions')
+      .then(r => setSessions(r.sessions))
+      .catch(onError);
   }, [onError]);
   useEffect(loadSessions, [loadSessions]);
 
@@ -68,44 +70,93 @@ export default function Account({ onError, onOut }: { onError: (err: unknown) =>
       <div className="grid gap-5 xl:grid-cols-2">
         <Panel title="Cambiar contraseña">
           <form onSubmit={change} className="max-w-sm space-y-4">
-            <Text label="Contraseña actual" type="password" autoComplete="current-password" value={form.current} onChange={v => setForm({ ...form, current: v })} maxLength={200} />
-            <Text label="Contraseña nueva" type="password" autoComplete="new-password" value={form.next} onChange={v => setForm({ ...form, next: v })} maxLength={200} hint={`Al menos ${PASSWORD_MIN} caracteres.`} />
-            <Text label="Repite la nueva" type="password" autoComplete="new-password" value={form.repeat} onChange={v => setForm({ ...form, repeat: v })} maxLength={200} />
-            {error && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm font-bold text-red-800 ring-1 ring-inset ring-red-200">{error}</p>}
-            <Button type="submit" tone="primary" busy={busy} disabled={!form.current || !form.next}>Cambiar contraseña</Button>
+            <Text
+              label="Contraseña actual"
+              type="password"
+              autoComplete="current-password"
+              value={form.current}
+              onChange={v => setForm({ ...form, current: v })}
+              maxLength={200}
+            />
+            <Text
+              label="Contraseña nueva"
+              type="password"
+              autoComplete="new-password"
+              value={form.next}
+              onChange={v => setForm({ ...form, next: v })}
+              maxLength={200}
+              hint={`Al menos ${PASSWORD_MIN} caracteres.`}
+            />
+            <Text
+              label="Repite la nueva"
+              type="password"
+              autoComplete="new-password"
+              value={form.repeat}
+              onChange={v => setForm({ ...form, repeat: v })}
+              maxLength={200}
+            />
+            {error && (
+              <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm font-bold text-red-800 ring-1 ring-inset ring-red-200">
+                {error}
+              </p>
+            )}
+            <Button type="submit" tone="primary" busy={busy} disabled={!form.current || !form.next}>
+              Cambiar contraseña
+            </Button>
           </form>
         </Panel>
 
         <Panel
           title="Sesiones abiertas"
           description="Cada sesión dura 12 horas y se cierra sola tras 2 horas sin uso."
-          actions={sessions && sessions.length > 1 ? <Button small onClick={() => void closeOthers()}>Cerrar las demás</Button> : undefined}
+          actions={
+            sessions && sessions.length > 1 ? (
+              <Button small onClick={() => void closeOthers()}>
+                Cerrar las demás
+              </Button>
+            ) : undefined
+          }
         >
-          {!sessions ? <div className="h-24 animate-pulse rounded-xl bg-slate-100" /> : (
+          {!sessions ? (
+            <div className="h-24 animate-pulse rounded-xl bg-slate-100" />
+          ) : (
             <ul className="divide-y divide-slate-100">
               {sessions.map(s => (
                 <li key={s.id} className="flex items-center gap-3 py-2.5">
                   <MonitorSmartphone className="h-5 w-5 shrink-0 text-slate-500" aria-hidden="true" />
                   <div className="min-w-0 flex-1 text-sm">
-                    <p className="font-bold text-ink">{s.device} {s.current && <Badge tone="green">Esta</Badge>}</p>
+                    <p className="font-bold text-ink">
+                      {s.device} {s.current && <Badge tone="green">Esta</Badge>}
+                    </p>
                     <p className="text-xs text-slate-500">Activa {relative(s.lastSeen)}</p>
                   </div>
                 </li>
               ))}
             </ul>
           )}
-          <Button className="mt-4" tone="ghost" Icon={LogOut} onClick={() => void logout()}>Salir de esta sesión</Button>
+          <Button className="mt-4" tone="ghost" Icon={LogOut} onClick={() => void logout()}>
+            Salir de esta sesión
+          </Button>
         </Panel>
 
-        <Panel title="Acceso de este dispositivo" description="Este navegador puede abrir el panel porque usaste el enlace con la llave. En una computadora prestada, quítale el acceso al terminar: para volver hará falta el enlace otra vez.">
+        <Panel
+          title="Acceso de este dispositivo"
+          description="Este navegador puede abrir el panel porque usaste el enlace con la llave. En una computadora prestada, quítale el acceso al terminar: para volver hará falta el enlace otra vez."
+        >
           {forgetAsk ? (
             <div className="flex flex-wrap items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 ring-1 ring-inset ring-amber-200">
               <span className="text-sm font-bold text-amber-900">Saldrás y /admin dejará de existir en este navegador.</span>
-              <Button small tone="danger" onClick={() => void forgetDevice()}>Quitar acceso</Button>
-              <Button small tone="ghost" onClick={() => setForgetAsk(false)}>Cancelar</Button>
+              <Button small tone="danger" onClick={() => void forgetDevice()}>
+                Quitar acceso
+              </Button>
+              <Button small tone="ghost" onClick={() => setForgetAsk(false)}>
+                Cancelar
+              </Button>
             </div>
           ) : (
-            <Button Icon={DoorClosed} onClick={() => setForgetAsk(true)}>Quitar acceso de este dispositivo</Button>
+            <Button Icon={DoorClosed} onClick={() => setForgetAsk(true)}>
+              Quitar acceso de este dispositivo
+            </Button>
           )}
         </Panel>
       </div>

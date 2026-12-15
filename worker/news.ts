@@ -1,8 +1,16 @@
 // Novedades. Lectura pública en /api/news; publicar, editar, fijar y borrar solo desde el panel.
 // Las fotos se comprimen en el navegador del administrador y se guardan en D1 (tabla news_media).
 import {
-  NEWS_ALT_MAX, NEWS_IMAGES_MAX, NEWS_IMAGE_BYTES, NEWS_IMAGE_SIDE, NEWS_PAGE, NEWS_PINNED_MAX, cleanNewsBody,
-  type NewsImage, type NewsPage, type NewsPost,
+  NEWS_ALT_MAX,
+  NEWS_IMAGES_MAX,
+  NEWS_IMAGE_BYTES,
+  NEWS_IMAGE_SIDE,
+  NEWS_PAGE,
+  NEWS_PINNED_MAX,
+  cleanNewsBody,
+  type NewsImage,
+  type NewsPage,
+  type NewsPost,
 } from '../shared/news';
 import { DAY, fail, json, readJson, type Env } from './http';
 
@@ -21,16 +29,29 @@ export async function ensureNews(env: Env) {
   ready = true;
 }
 
-interface Row { id: number; body: string; created_at: number; edited_at: number | null; pinned: number }
-interface MediaRow { id: number; post_id: number; w: number; h: number; alt: string }
+interface Row {
+  id: number;
+  body: string;
+  created_at: number;
+  edited_at: number | null;
+  pinned: number;
+}
+interface MediaRow {
+  id: number;
+  post_id: number;
+  w: number;
+  h: number;
+  alt: string;
+}
 const COLUMNS = `id, body, created_at, edited_at, pinned`;
 
 async function withImages(env: Env, rows: Row[]): Promise<NewsPost[]> {
   const byPost = new Map<number, NewsImage[]>();
   if (rows.length) {
     const ids = rows.map(r => r.id);
-    const media = await env.DB
-      .prepare(`SELECT id, post_id, w, h, alt FROM news_media WHERE post_id IN (${ids.map(() => '?').join(',')}) ORDER BY post_id, position`)
+    const media = await env.DB.prepare(
+      `SELECT id, post_id, w, h, alt FROM news_media WHERE post_id IN (${ids.map(() => '?').join(',')}) ORDER BY post_id, position`,
+    )
       .bind(...ids)
       .all<MediaRow>();
     for (const m of media.results) {
@@ -39,18 +60,28 @@ async function withImages(env: Env, rows: Row[]): Promise<NewsPost[]> {
       byPost.set(m.post_id, list);
     }
   }
-  return rows.map(r => ({ id: r.id, body: r.body, createdAt: r.created_at, editedAt: r.edited_at, pinned: r.pinned === 1, images: byPost.get(r.id) ?? [] }));
+  return rows.map(r => ({
+    id: r.id,
+    body: r.body,
+    createdAt: r.created_at,
+    editedAt: r.edited_at,
+    pinned: r.pinned === 1,
+    images: byPost.get(r.id) ?? [],
+  }));
 }
 
 export async function listNews(env: Env, cursor: number | null): Promise<NewsPage> {
   await ensureNews(env);
-  const rows = (await env.DB
-    .prepare(`SELECT ${COLUMNS} FROM news WHERE pinned = 0 AND id < ? ORDER BY id DESC LIMIT ?`)
-    .bind(cursor ?? Number.MAX_SAFE_INTEGER, NEWS_PAGE + 1)
-    .all<Row>()).results;
+  const rows = (
+    await env.DB.prepare(`SELECT ${COLUMNS} FROM news WHERE pinned = 0 AND id < ? ORDER BY id DESC LIMIT ?`)
+      .bind(cursor ?? Number.MAX_SAFE_INTEGER, NEWS_PAGE + 1)
+      .all<Row>()
+  ).results;
   const more = rows.length > NEWS_PAGE;
   const pageRows = rows.slice(0, NEWS_PAGE);
-  const pinnedRows = cursor ? [] : (await env.DB.prepare(`SELECT ${COLUMNS} FROM news WHERE pinned = 1 ORDER BY id DESC`).all<Row>()).results;
+  const pinnedRows = cursor
+    ? []
+    : (await env.DB.prepare(`SELECT ${COLUMNS} FROM news WHERE pinned = 1 ORDER BY id DESC`).all<Row>()).results;
   const [pinned, posts] = await Promise.all([withImages(env, pinnedRows), withImages(env, pageRows)]);
   const latest = await env.DB.prepare(`SELECT MAX(id) AS id FROM news`).first<{ id: number | null }>();
   return { pinned, posts, nextCursor: more ? pageRows[pageRows.length - 1].id : null, latestId: latest?.id ?? 0 };
@@ -71,7 +102,9 @@ export async function handlePublicNews(request: Request, env: Env) {
   if (!id) return fail('No encontrado.', 404);
   await ensureNews(env);
   // Solo se sirven fotos de avisos publicados.
-  const row = await env.DB.prepare(`SELECT mime, data FROM news_media WHERE id = ? AND post_id IS NOT NULL`).bind(Number(id)).first<{ mime: string; data: ArrayBuffer | number[] }>();
+  const row = await env.DB.prepare(`SELECT mime, data FROM news_media WHERE id = ? AND post_id IS NOT NULL`)
+    .bind(Number(id))
+    .first<{ mime: string; data: ArrayBuffer | number[] }>();
   if (!row) return fail('No encontrado.', 404);
   return new Response(new Uint8Array(row.data as ArrayBuffer), {
     headers: {
@@ -98,7 +131,18 @@ const preview = (body: string, photos: number) =>
 
 // Comprueba por los primeros bytes que de verdad sea una foto WebP, JPEG o PNG.
 function sniff(bytes: Uint8Array): string | null {
-  if (bytes.length > 12 && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50) return 'image/webp';
+  if (
+    bytes.length > 12 &&
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  )
+    return 'image/webp';
   if (bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg';
   if (bytes.length > 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return 'image/png';
   return null;
@@ -118,12 +162,13 @@ async function uploadImage(request: Request, env: Env) {
 
   const now = Date.now();
   // Limpieza: fotos que se subieron pero nunca se publicaron.
-  await env.DB.prepare(`DELETE FROM news_media WHERE post_id IS NULL AND created_at < ?`).bind(now - DAY).run();
+  await env.DB.prepare(`DELETE FROM news_media WHERE post_id IS NULL AND created_at < ?`)
+    .bind(now - DAY)
+    .run();
   const pending = await env.DB.prepare(`SELECT COUNT(*) AS n FROM news_media WHERE post_id IS NULL`).first<{ n: number }>();
   if ((pending?.n ?? 0) >= 40) return fail('Hay muchas fotos sin publicar. Publica o espera un día.', 429);
 
-  const row = await env.DB
-    .prepare(`INSERT INTO news_media (mime, w, h, bytes, data, created_at) VALUES (?, ?, ?, ?, ?, ?) RETURNING id`)
+  const row = await env.DB.prepare(`INSERT INTO news_media (mime, w, h, bytes, data, created_at) VALUES (?, ?, ?, ?, ?, ?) RETURNING id`)
     .bind(mime, w, h, bytes.length, bytes, now)
     .first<{ id: number }>();
   return json({ image: { id: row!.id, w, h, alt: '' } satisfies NewsImage }, 201);
@@ -138,12 +183,19 @@ async function readImages(env: Env, value: unknown, postId: number): Promise<{ i
     const id = Number((item as { id?: unknown })?.id);
     const altRaw = (item as { alt?: unknown })?.alt;
     if (!Number.isInteger(id) || id < 1 || ids.some(x => x.id === id)) return { error: 'Lista de fotos no válida.' };
-    const alt = typeof altRaw === 'string' ? altRaw.replace(/[\u0000-\u001F\u007F]/g, ' ').trim().slice(0, NEWS_ALT_MAX) : '';
+    const alt =
+      typeof altRaw === 'string'
+        ? altRaw
+            .replace(/[\u0000-\u001F\u007F]/g, ' ')
+            .trim()
+            .slice(0, NEWS_ALT_MAX)
+        : '';
     ids.push({ id, alt });
   }
   if (ids.length) {
-    const found = await env.DB
-      .prepare(`SELECT COUNT(*) AS n FROM news_media WHERE id IN (${ids.map(() => '?').join(',')}) AND (post_id IS NULL OR post_id = ?)`)
+    const found = await env.DB.prepare(
+      `SELECT COUNT(*) AS n FROM news_media WHERE id IN (${ids.map(() => '?').join(',')}) AND (post_id IS NULL OR post_id = ?)`,
+    )
       .bind(...ids.map(x => x.id), postId)
       .first<{ n: number }>();
     if ((found?.n ?? 0) !== ids.length) return { error: 'Alguna foto ya no está disponible. Vuelve a agregarla.' };
@@ -155,8 +207,12 @@ async function readImages(env: Env, value: unknown, postId: number): Promise<{ i
 function attachImages(env: Env, postId: number, ids: { id: number; alt: string }[]) {
   const keep = ids.map(x => x.id);
   return [
-    env.DB.prepare(`DELETE FROM news_media WHERE post_id = ?${keep.length ? ` AND id NOT IN (${keep.map(() => '?').join(',')})` : ''}`).bind(postId, ...keep),
-    ...ids.map((x, i) => env.DB.prepare(`UPDATE news_media SET post_id = ?, position = ?, alt = ? WHERE id = ?`).bind(postId, i, x.alt, x.id)),
+    env.DB.prepare(
+      `DELETE FROM news_media WHERE post_id = ?${keep.length ? ` AND id NOT IN (${keep.map(() => '?').join(',')})` : ''}`,
+    ).bind(postId, ...keep),
+    ...ids.map((x, i) =>
+      env.DB.prepare(`UPDATE news_media SET post_id = ?, position = ?, alt = ? WHERE id = ?`).bind(postId, i, x.alt, x.id),
+    ),
   ];
 }
 
@@ -168,7 +224,14 @@ async function onePost(env: Env, id: number) {
 const pinLimit = `Solo puede haber ${NEWS_PINNED_MAX} avisos fijados. Desfija uno primero.`;
 
 // Rutas del panel: news (GET lista, POST publicar), news/media (POST foto), news/:id (PUT editar), news/:id/eliminar (POST).
-export async function adminNews(request: Request, env: Env, id: string | undefined, action: string | undefined, username: string, log: Logger) {
+export async function adminNews(
+  request: Request,
+  env: Env,
+  id: string | undefined,
+  action: string | undefined,
+  username: string,
+  log: Logger,
+) {
   await ensureNews(env);
   const { method } = request;
   if (method === 'GET' && !id) return json(await listNews(env, cursorOf(request)));
@@ -182,8 +245,7 @@ export async function adminNews(request: Request, env: Env, id: string | undefin
     if ('error' in clean) return fail(clean.error);
     const pinned = input?.pinned === true;
     if (pinned && (await pinnedCount(env)) >= NEWS_PINNED_MAX) return fail(pinLimit);
-    const row = await env.DB
-      .prepare(`INSERT INTO news (body, created_at, pinned, author) VALUES (?, ?, ?, ?) RETURNING id`)
+    const row = await env.DB.prepare(`INSERT INTO news (body, created_at, pinned, author) VALUES (?, ?, ?, ?) RETURNING id`)
       .bind(clean.body, Date.now(), pinned ? 1 : 0, username)
       .first<{ id: number }>();
     if (images.ids.length) await env.DB.batch(attachImages(env, row!.id, images.ids));
@@ -198,7 +260,10 @@ export async function adminNews(request: Request, env: Env, id: string | undefin
 
   if (method === 'PUT' && !action) {
     const input = await readJson(request, 16_000);
-    const images = input && 'images' in input ? await readImages(env, input.images, postId) : { ids: current.images.map(i => ({ id: i.id, alt: i.alt })) };
+    const images =
+      input && 'images' in input
+        ? await readImages(env, input.images, postId)
+        : { ids: current.images.map(i => ({ id: i.id, alt: i.alt })) };
     if ('error' in images) return fail(images.error);
     const clean = cleanNewsBody(input?.body, images.ids.length > 0);
     if ('error' in clean) return fail(clean.error);
@@ -207,7 +272,12 @@ export async function adminNews(request: Request, env: Env, id: string | undefin
     const sameImages = JSON.stringify(images.ids) === JSON.stringify(current.images.map(i => ({ id: i.id, alt: i.alt })));
     const changed = clean.body !== current.body || !sameImages;
     await env.DB.batch([
-      env.DB.prepare(`UPDATE news SET body = ?, pinned = ?, edited_at = ? WHERE id = ?`).bind(clean.body, pinned ? 1 : 0, changed ? Date.now() : current.editedAt, postId),
+      env.DB.prepare(`UPDATE news SET body = ?, pinned = ?, edited_at = ? WHERE id = ?`).bind(
+        clean.body,
+        pinned ? 1 : 0,
+        changed ? Date.now() : current.editedAt,
+        postId,
+      ),
       ...(sameImages ? [] : attachImages(env, postId, images.ids)),
     ]);
     if (changed) await log('Editó una novedad', preview(clean.body, images.ids.length));

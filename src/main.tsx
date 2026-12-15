@@ -11,17 +11,19 @@ const AdminApp = lazyPage(() => import('./admin/AdminApp'));
 const isAdmin = window.location.pathname === '/admin' || window.location.pathname.startsWith('/admin/');
 const root = createRoot(document.getElementById('root')!);
 
-const showSite = () => root.render(
-  <ContentProvider>
-    <App />
-  </ContentProvider>,
-);
+const showSite = () =>
+  root.render(
+    <ContentProvider>
+      <App />
+    </ContentProvider>,
+  );
 
-const showAdmin = () => root.render(
-  <Suspense fallback={<p className="p-10 text-center text-sm text-slate-600">Cargando el panel</p>}>
-    <AdminApp />
-  </Suspense>,
-);
+const showAdmin = () =>
+  root.render(
+    <Suspense fallback={<p className="p-10 text-center text-sm text-slate-600">Cargando el panel</p>}>
+      <AdminApp />
+    </Suspense>,
+  );
 
 if (isAdmin) {
   fetch('/api/admin/me', { credentials: 'same-origin', cache: 'no-store' })

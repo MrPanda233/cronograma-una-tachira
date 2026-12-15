@@ -4,7 +4,12 @@ import type { ColorName } from '../../shared/content';
 export const COLOR_CLASSES: Record<ColorName, { tag: string; border: string; swatch: string; label: string }> = {
   slate: { tag: 'bg-slate-100 text-slate-800 ring-slate-300', border: 'border-slate-400', swatch: 'bg-slate-400', label: 'Gris' },
   blue: { tag: 'bg-blue-100 text-blue-900 ring-blue-300', border: 'border-blue-600', swatch: 'bg-blue-600', label: 'Azul' },
-  emerald: { tag: 'bg-emerald-100 text-emerald-900 ring-emerald-300', border: 'border-green-600', swatch: 'bg-emerald-600', label: 'Verde' },
+  emerald: {
+    tag: 'bg-emerald-100 text-emerald-900 ring-emerald-300',
+    border: 'border-green-600',
+    swatch: 'bg-emerald-600',
+    label: 'Verde',
+  },
   teal: { tag: 'bg-teal-100 text-teal-900 ring-teal-300', border: 'border-teal-600', swatch: 'bg-teal-600', label: 'Verde azulado' },
   orange: { tag: 'bg-orange-100 text-orange-900 ring-orange-300', border: 'border-orange-500', swatch: 'bg-orange-500', label: 'Naranja' },
   purple: { tag: 'bg-purple-100 text-purple-900 ring-purple-300', border: 'border-purple-600', swatch: 'bg-purple-600', label: 'Morado' },

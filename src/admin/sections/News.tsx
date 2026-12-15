@@ -2,7 +2,14 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowLeft, ArrowRight, ImagePlus, Loader2, Pencil, Pin, PinOff, Send, X } from 'lucide-react';
 import {
-  NEWS_ALT_MAX, NEWS_IMAGES_MAX, NEWS_MAX, NEWS_PINNED_MAX, cleanNewsBody, newsImageUrl, type NewsPage, type NewsPost,
+  NEWS_ALT_MAX,
+  NEWS_IMAGES_MAX,
+  NEWS_MAX,
+  NEWS_PINNED_MAX,
+  cleanNewsBody,
+  newsImageUrl,
+  type NewsPage,
+  type NewsPost,
 } from '../../../shared/news';
 import { NewsBubble, type BubblePhoto } from '../../components/News';
 import { ApiError, api, dateTime } from '../api';
@@ -11,8 +18,9 @@ import { Button, Check, DeleteButton, Empty, LongText, Panel, SectionTitle, inpu
 
 const FORMAT_HINT = (
   <>
-    Escribe <code className="rounded bg-slate-100 px-1">*así*</code> para negrita. Los enlaces que empiezan por https:// se vuelven tocables solos;
-    para ponerles nombre usa <code className="rounded bg-slate-100 px-1">[texto](https://...)</code>. Un enlace de YouTube o Drive sale como video.
+    Escribe <code className="rounded bg-slate-100 px-1">*así*</code> para negrita. Los enlaces que empiezan por https:// se vuelven tocables
+    solos; para ponerles nombre usa <code className="rounded bg-slate-100 px-1">[texto](https://...)</code>. Un enlace de YouTube o Drive
+    sale como video.
   </>
 );
 
@@ -50,17 +58,20 @@ function usePics(initial: Pic[] = []) {
       setPics(list => [...list, { key, src, w: 0, h: 0, alt: '' }]);
       uploadPhoto(file)
         .then(img => setPics(list => list.map(p => (p.key === key ? { ...p, id: img.id, w: img.w, h: img.h } : p))))
-        .catch(err => setPics(list => list.map(p => (p.key === key ? { ...p, error: err instanceof Error ? err.message : 'No se pudo subir.' } : p))));
+        .catch(err =>
+          setPics(list => list.map(p => (p.key === key ? { ...p, error: err instanceof Error ? err.message : 'No se pudo subir.' } : p))),
+        );
     }
   };
   const remove = (key: string) => setPics(list => list.filter(p => p.key !== key));
   const setAlt = (key: string, alt: string) => setPics(list => list.map(p => (p.key === key ? { ...p, alt } : p)));
-  const moveTo = (from: number, to: number) => setPics(list => {
-    const next = [...list];
-    const [item] = next.splice(from, 1);
-    next.splice(to, 0, item);
-    return next;
-  });
+  const moveTo = (from: number, to: number) =>
+    setPics(list => {
+      const next = [...list];
+      const [item] = next.splice(from, 1);
+      next.splice(to, 0, item);
+      return next;
+    });
   const uploading = pics.some(p => !p.id && !p.error);
   const ready = pics.filter(p => p.id).map(p => ({ id: p.id!, alt: p.alt.trim() }));
   return { pics, setPics, add, remove, setAlt, moveTo, uploading, ready, failed: pics.some(p => p.error) };
@@ -75,7 +86,9 @@ function PhotoPicker({ pics: api, label }: { pics: PicsApi; label: string }) {
   return (
     <div>
       <p className="mb-1 text-sm font-bold text-slate-800">{label}</p>
-      <p className="mb-2 text-xs text-slate-500">Hasta {NEWS_IMAGES_MAX}. Se achican solas antes de subir. La descripción la leen quienes usan lector de pantalla.</p>
+      <p className="mb-2 text-xs text-slate-500">
+        Hasta {NEWS_IMAGES_MAX}. Se achican solas antes de subir. La descripción la leen quienes usan lector de pantalla.
+      </p>
       {pics.length > 0 && (
         <ul className="mb-3 grid gap-3 sm:grid-cols-2">
           {pics.map((p, i) => (
@@ -91,7 +104,9 @@ function PhotoPicker({ pics: api, label }: { pics: PicsApi; label: string }) {
               </div>
               <div className="min-w-0 flex-1">
                 {p.error ? (
-                  <p role="alert" className="text-xs font-bold text-red-800">{p.error}</p>
+                  <p role="alert" className="text-xs font-bold text-red-800">
+                    {p.error}
+                  </p>
                 ) : (
                   <input
                     value={p.alt}
@@ -103,13 +118,29 @@ function PhotoPicker({ pics: api, label }: { pics: PicsApi; label: string }) {
                   />
                 )}
                 <div className="mt-1.5 flex items-center gap-1">
-                  <button type="button" disabled={i === 0} onClick={() => api.moveTo(i, i - 1)} aria-label="Mover antes" className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-white disabled:opacity-30">
+                  <button
+                    type="button"
+                    disabled={i === 0}
+                    onClick={() => api.moveTo(i, i - 1)}
+                    aria-label="Mover antes"
+                    className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-white disabled:opacity-30"
+                  >
                     <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                   </button>
-                  <button type="button" disabled={i === pics.length - 1} onClick={() => api.moveTo(i, i + 1)} aria-label="Mover después" className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-white disabled:opacity-30">
+                  <button
+                    type="button"
+                    disabled={i === pics.length - 1}
+                    onClick={() => api.moveTo(i, i + 1)}
+                    aria-label="Mover después"
+                    className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-white disabled:opacity-30"
+                  >
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </button>
-                  <button type="button" onClick={() => api.remove(p.key)} className="ml-auto inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-bold text-red-700 hover:bg-red-50">
+                  <button
+                    type="button"
+                    onClick={() => api.remove(p.key)}
+                    className="ml-auto inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-bold text-red-700 hover:bg-red-50"
+                  >
                     <X className="h-3.5 w-3.5" aria-hidden="true" /> Quitar
                   </button>
                 </div>
@@ -118,7 +149,19 @@ function PhotoPicker({ pics: api, label }: { pics: PicsApi; label: string }) {
           ))}
         </ul>
       )}
-      <input ref={input} type="file" accept="image/*" multiple className="sr-only" tabIndex={-1} aria-hidden="true" onChange={e => { api.add(e.target.files); e.target.value = ''; }} />
+      <input
+        ref={input}
+        type="file"
+        accept="image/*"
+        multiple
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={e => {
+          api.add(e.target.files);
+          e.target.value = '';
+        }}
+      />
       <Button Icon={ImagePlus} disabled={full} onClick={() => input.current?.click()}>
         {full ? `Máximo ${NEWS_IMAGES_MAX} fotos` : pics.length ? 'Agregar más fotos' : 'Agregar fotos'}
       </Button>
@@ -131,7 +174,15 @@ const pendingReason = (pics: PicsApi) =>
 
 /* ---------------- Publicar ---------------- */
 
-function Composer({ pinnedCount, onPublished, onError }: { pinnedCount: number; onPublished: () => void; onError: (err: unknown) => void }) {
+function Composer({
+  pinnedCount,
+  onPublished,
+  onError,
+}: {
+  pinnedCount: number;
+  onPublished: () => void;
+  onError: (err: unknown) => void;
+}) {
   const { notify } = useDraft();
   const [body, setBody] = useState('');
   const [pinned, setPinned] = useState(false);
@@ -171,7 +222,10 @@ function Composer({ pinnedCount, onPublished, onError }: { pinnedCount: number; 
   };
 
   return (
-    <Panel title="Publicar un aviso" description="Sale al momento en la pestaña Novedades, con un contador de nuevos para quien no lo ha visto.">
+    <Panel
+      title="Publicar un aviso"
+      description="Sale al momento en la pestaña Novedades, con un contador de nuevos para quien no lo ha visto."
+    >
       <form onSubmit={publish} className="space-y-4">
         <LongText
           label="Aviso"
@@ -180,7 +234,14 @@ function Composer({ pinnedCount, onPublished, onError }: { pinnedCount: number; 
           rows={5}
           maxLength={NEWS_MAX}
           placeholder="Ej.: *Recordatorio:* el TSP de 116 se publica el lunes. Revisa el calendario en https://..."
-          hint={<>{FORMAT_HINT} <span className="tabular-nums">{body.length}/{NEWS_MAX}</span></>}
+          hint={
+            <>
+              {FORMAT_HINT}{' '}
+              <span className="tabular-nums">
+                {body.length}/{NEWS_MAX}
+              </span>
+            </>
+          }
         />
         <PhotoPicker pics={pics} label="Fotos" />
         <Check
@@ -198,7 +259,11 @@ function Composer({ pinnedCount, onPublished, onError }: { pinnedCount: number; 
             </div>
           </div>
         )}
-        {error && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm font-bold text-red-800 ring-1 ring-inset ring-red-200">{error}</p>}
+        {error && (
+          <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm font-bold text-red-800 ring-1 ring-inset ring-red-200">
+            {error}
+          </p>
+        )}
         <Button type="submit" tone="primary" Icon={Send} busy={busy || pics.uploading} disabled={!hasContent}>
           {pics.uploading ? 'Subiendo fotos' : 'Publicar'}
         </Button>
@@ -209,7 +274,17 @@ function Composer({ pinnedCount, onPublished, onError }: { pinnedCount: number; 
 
 /* ---------------- Avisos publicados ---------------- */
 
-function PostRow({ post, pinnedCount, onChanged, onError }: { post: NewsPost; pinnedCount: number; onChanged: () => void; onError: (err: unknown) => void }) {
+function PostRow({
+  post,
+  pinnedCount,
+  onChanged,
+  onError,
+}: {
+  post: NewsPost;
+  pinnedCount: number;
+  onChanged: () => void;
+  onError: (err: unknown) => void;
+}) {
   const { notify } = useDraft();
   const [editing, setEditing] = useState(false);
   const [body, setBody] = useState(post.body);
@@ -226,7 +301,10 @@ function PostRow({ post, pinnedCount, onChanged, onError }: { post: NewsPost; pi
     setBusy(true);
     setError('');
     try {
-      await api(`news/${post.id}`, { method: 'PUT', body: { body: clean.body, pinned: next.pinned, ...(next.images ? { images: next.images } : {}) } });
+      await api(`news/${post.id}`, {
+        method: 'PUT',
+        body: { body: clean.body, pinned: next.pinned, ...(next.images ? { images: next.images } : {}) },
+      });
       notify(done);
       setEditing(false);
       onChanged();
@@ -265,9 +343,27 @@ function PostRow({ post, pinnedCount, onChanged, onError }: { post: NewsPost; pi
     <li className="py-4">
       {editing ? (
         <div className="space-y-4">
-          <LongText label="Editar aviso" value={body} onChange={setBody} rows={5} maxLength={NEWS_MAX} hint={<>{FORMAT_HINT} <span className="tabular-nums">{body.length}/{NEWS_MAX}</span></>} />
+          <LongText
+            label="Editar aviso"
+            value={body}
+            onChange={setBody}
+            rows={5}
+            maxLength={NEWS_MAX}
+            hint={
+              <>
+                {FORMAT_HINT}{' '}
+                <span className="tabular-nums">
+                  {body.length}/{NEWS_MAX}
+                </span>
+              </>
+            }
+          />
           <PhotoPicker pics={pics} label="Fotos del aviso" />
-          {(error || waiting) && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm font-bold text-red-800 ring-1 ring-inset ring-red-200">{error || waiting}</p>}
+          {(error || waiting) && (
+            <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm font-bold text-red-800 ring-1 ring-inset ring-red-200">
+              {error || waiting}
+            </p>
+          )}
           <div className="flex flex-wrap gap-2">
             <Button
               tone="primary"
@@ -277,7 +373,9 @@ function PostRow({ post, pinnedCount, onChanged, onError }: { post: NewsPost; pi
             >
               Guardar
             </Button>
-            <Button tone="ghost" onClick={cancel}>Cancelar</Button>
+            <Button tone="ghost" onClick={cancel}>
+              Cancelar
+            </Button>
           </div>
           <p className="text-xs text-slate-500">Al guardar, el aviso muestra la marca "editado". Las fotos que quites se borran.</p>
         </div>
@@ -285,8 +383,13 @@ function PostRow({ post, pinnedCount, onChanged, onError }: { post: NewsPost; pi
         <>
           <NewsBubble post={post} />
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <span className="mr-auto text-xs text-slate-500">{dateTime(post.createdAt)}{post.editedAt ? `, editado ${dateTime(post.editedAt)}` : ''}</span>
-            <Button small tone="ghost" Icon={Pencil} onClick={() => setEditing(true)}>Editar</Button>
+            <span className="mr-auto text-xs text-slate-500">
+              {dateTime(post.createdAt)}
+              {post.editedAt ? `, editado ${dateTime(post.editedAt)}` : ''}
+            </span>
+            <Button small tone="ghost" Icon={Pencil} onClick={() => setEditing(true)}>
+              Editar
+            </Button>
             <Button
               small
               tone="ghost"
@@ -294,13 +397,19 @@ function PostRow({ post, pinnedCount, onChanged, onError }: { post: NewsPost; pi
               busy={busy}
               disabled={pinBlocked}
               title={pinBlocked ? `Ya hay ${NEWS_PINNED_MAX} fijados` : undefined}
-              onClick={() => void save({ body: post.body, pinned: !post.pinned }, post.pinned ? 'Aviso desfijado.' : 'Aviso fijado arriba.')}
+              onClick={() =>
+                void save({ body: post.body, pinned: !post.pinned }, post.pinned ? 'Aviso desfijado.' : 'Aviso fijado arriba.')
+              }
             >
               {post.pinned ? 'Desfijar' : 'Fijar'}
             </Button>
             <DeleteButton what="este aviso" onConfirm={() => void remove()} />
           </div>
-          {error && <p role="alert" className="mt-2 text-sm font-bold text-red-800">{error}</p>}
+          {error && (
+            <p role="alert" className="mt-2 text-sm font-bold text-red-800">
+              {error}
+            </p>
+          )}
         </>
       )}
     </li>
@@ -333,12 +442,22 @@ export default function News({ onError }: { onError: (err: unknown) => void }) {
   const all = page ? [...page.pinned, ...page.posts] : [];
   return (
     <>
-      <SectionTitle title="Novedades" description="Como un canal de WhatsApp: tú publicas texto y fotos, y los estudiantes leen. Todo se aplica al momento." />
+      <SectionTitle
+        title="Novedades"
+        description="Como un canal de WhatsApp: tú publicas texto y fotos, y los estudiantes leen. Todo se aplica al momento."
+      />
       <div className="space-y-5">
         <Composer pinnedCount={pinnedCount} onPublished={load} onError={onError} />
-        <Panel title="Avisos publicados" description={page ? `${all.length}${page.nextCursor ? '+' : ''} en total, ${pinnedCount} fijados.` : undefined}>
+        <Panel
+          title="Avisos publicados"
+          description={page ? `${all.length}${page.nextCursor ? '+' : ''} en total, ${pinnedCount} fijados.` : undefined}
+        >
           {!page ? (
-            <div className="space-y-3">{[0, 1].map(i => <div key={i} className="h-24 animate-pulse rounded-xl bg-slate-100" />)}</div>
+            <div className="space-y-3">
+              {[0, 1].map(i => (
+                <div key={i} className="h-24 animate-pulse rounded-xl bg-slate-100" />
+              ))}
+            </div>
           ) : all.length === 0 ? (
             <Empty>Todavía no has publicado avisos.</Empty>
           ) : (
@@ -354,7 +473,11 @@ export default function News({ onError }: { onError: (err: unknown) => void }) {
               ))}
             </ul>
           )}
-          {page?.nextCursor && <Button className="mt-4" busy={loadingMore} onClick={() => void more()}>Ver anteriores</Button>}
+          {page?.nextCursor && (
+            <Button className="mt-4" busy={loadingMore} onClick={() => void more()}>
+              Ver anteriores
+            </Button>
+          )}
         </Panel>
       </div>
     </>

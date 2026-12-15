@@ -17,7 +17,7 @@ const GLYPHS: Record<string, string[]> = {
   '9': ['01110', '10001', '10001', '01111', '00001', '00010', '01100'],
   '+': ['00000', '00100', '00100', '11111', '00100', '00100', '00000'],
   '-': ['00000', '00000', '00000', '11111', '00000', '00000', '00000'],
-  'x': ['00000', '10001', '01010', '00100', '01010', '10001', '00000'],
+  x: ['00000', '10001', '01010', '00100', '01010', '10001', '00000'],
   '=': ['00000', '00000', '11111', '00000', '11111', '00000', '00000'],
   '?': ['01110', '10001', '00001', '00010', '00100', '00000', '00100'],
   A: ['01110', '10001', '10001', '11111', '10001', '10001', '10001'],
@@ -46,8 +46,19 @@ const GLYPHS: Record<string, string[]> = {
 
 // Sin letras que se confundan (I, O, Q, B).
 const LETTERS = 'ACDEFGHJKLMNPRSTUVWXYZ';
-const INK: RGB[] = [[13, 71, 161], [16, 34, 58], [124, 45, 18], [88, 28, 135], [6, 95, 70]];
-const NOISE: RGB[] = [[148, 163, 184], [147, 197, 253], [252, 211, 77], [244, 114, 182]];
+const INK: RGB[] = [
+  [13, 71, 161],
+  [16, 34, 58],
+  [124, 45, 18],
+  [88, 28, 135],
+  [6, 95, 70],
+];
+const NOISE: RGB[] = [
+  [148, 163, 184],
+  [147, 197, 253],
+  [252, 211, 77],
+  [244, 114, 182],
+];
 const PAPER: RGB = [241, 245, 249];
 
 type RGB = [number, number, number];
@@ -63,7 +74,7 @@ const randomInt = (min: number, max: number) => {
 };
 const randomFloat = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
 
-const pick = <T,>(items: readonly T[] | string) => items[randomInt(0, items.length - 1)] as T;
+const pick = <T>(items: readonly T[] | string) => items[randomInt(0, items.length - 1)] as T;
 
 /* ---- PNG mínimo (RGB de 8 bits), comprimido con el deflate del propio Worker ---- */
 
@@ -117,7 +128,10 @@ async function encodePng(width: number, height: number, rgb: Uint8Array) {
   ];
   const png = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
   let offset = 0;
-  for (const part of parts) { png.set(part, offset); offset += part.length; }
+  for (const part of parts) {
+    png.set(part, offset);
+    offset += part.length;
+  }
   let binary = '';
   for (let i = 0; i < png.length; i += 0x8000) binary += String.fromCharCode(...png.subarray(i, i + 0x8000));
   return btoa(binary);
@@ -127,22 +141,33 @@ async function encodePng(width: number, height: number, rgb: Uint8Array) {
 
 class Canvas {
   readonly data: Uint8Array;
-  constructor(readonly w: number, readonly h: number, paper: RGB) {
+  constructor(
+    readonly w: number,
+    readonly h: number,
+    paper: RGB,
+  ) {
     this.data = new Uint8Array(w * h * 3);
     for (let i = 0; i < w * h; i++) this.data.set(paper, i * 3);
   }
   dot(x: number, y: number, color: RGB) {
-    x = Math.round(x); y = Math.round(y);
+    x = Math.round(x);
+    y = Math.round(y);
     if (x < 0 || y < 0 || x >= this.w || y >= this.h) return;
     this.data.set(color, (y * this.w + x) * 3);
   }
   disc(cx: number, cy: number, r: number, color: RGB) {
     for (let y = Math.floor(cy - r); y <= cy + r; y++)
-      for (let x = Math.floor(cx - r); x <= cx + r; x++)
-        if ((x - cx) ** 2 + (y - cy) ** 2 <= r * r) this.dot(x, y, color);
+      for (let x = Math.floor(cx - r); x <= cx + r; x++) if ((x - cx) ** 2 + (y - cy) ** 2 <= r * r) this.dot(x, y, color);
   }
   curve(color: RGB, thickness: number) {
-    const [x0, y0, x1, y1, x2, y2] = [0, randomFloat() * this.h, randomFloat() * this.w, randomFloat() * this.h, this.w, randomFloat() * this.h];
+    const [x0, y0, x1, y1, x2, y2] = [
+      0,
+      randomFloat() * this.h,
+      randomFloat() * this.w,
+      randomFloat() * this.h,
+      this.w,
+      randomFloat() * this.h,
+    ];
     for (let t = 0; t <= 1; t += 1 / (this.w * 1.5)) {
       const x = (1 - t) ** 2 * x0 + 2 * (1 - t) * t * x1 + t * t * x2;
       const y = (1 - t) ** 2 * y0 + 2 * (1 - t) * t * y1 + t * t * y2;
@@ -179,18 +204,21 @@ async function renderImage(chars: string[]) {
     const angle = ((randomFloat() * 24 - 12) * Math.PI) / 180;
     const shear = randomFloat() * 0.3 - 0.15;
     const ox = (10 + index * GLYPH_WIDTH + randomInt(-2, 2)) * SCALE + 2.5 * size;
-    const oy = (HEIGHT * SCALE) / 2 + randomInt(-6, 6) * SCALE / 2;
-    const cos = Math.cos(angle), sin = Math.sin(angle);
+    const oy = (HEIGHT * SCALE) / 2 + (randomInt(-6, 6) * SCALE) / 2;
+    const cos = Math.cos(angle),
+      sin = Math.sin(angle);
     const reach = 6 * size;
     // Cada píxel cercano se lleva de vuelta al espacio de la letra (rotación y sesgo inversos).
     for (let py = Math.floor(oy - reach); py <= oy + reach; py++) {
       for (let px = Math.floor(ox - reach); px <= ox + reach; px++) {
-        const dx = px - ox, dy = py - oy;
+        const dx = px - ox,
+          dy = py - oy;
         const rx = dx * cos + dy * sin;
         const ry = -dx * sin + dy * cos;
         const gx = (rx - shear * ry) / size + 2.5;
         const gy = ry / size + 3.5;
-        const col = Math.floor(gx), row = Math.floor(gy);
+        const col = Math.floor(gx),
+          row = Math.floor(gy);
         if (row < 0 || row > 6 || col < 0 || col > 4 || glyph[row][col] !== '1') continue;
         if (randomFloat() < 0.03) continue; // poros sueltos
         canvas.dot(px, py, ink);
@@ -201,7 +229,8 @@ async function renderImage(chars: string[]) {
   // Dos trazos del mismo color que las letras, para que no basten los colores para separarlas.
   for (let i = 0; i < 2; i++) canvas.curve(pick(inks), SCALE * 0.9);
   canvas.warp(SCALE * (1.5 + randomFloat() * 1.5), canvas.w / (1.2 + randomFloat()));
-  for (let i = 0; i < 40; i++) canvas.disc(randomFloat() * canvas.w, randomFloat() * canvas.h, 0.7 + randomFloat(), randomFloat() < 0.3 ? pick(inks) : pick(NOISE));
+  for (let i = 0; i < 40; i++)
+    canvas.disc(randomFloat() * canvas.w, randomFloat() * canvas.h, 0.7 + randomFloat(), randomFloat() < 0.3 ? pick(inks) : pick(NOISE));
 
   const png = await encodePng(canvas.w, canvas.h, canvas.data);
   return { image: `data:image/png;base64,${png}`, width, height: HEIGHT };
@@ -251,7 +280,13 @@ export async function createChallenge(key: CryptoKey, scope: CaptchaScope) {
   const puzzle = createPuzzle(scope);
   const payload = `${crypto.randomUUID()}.${Date.now() + CAPTCHA_TTL}`;
   const signature = await sign(key, `captcha|${scope}|${payload}|${normalizeAnswer(puzzle.answer)}`);
-  return { token: `${payload}.${signature}`, prompt: puzzle.prompt, kind: puzzle.kind, length: puzzle.answer.length, ...(await renderImage(puzzle.chars)) };
+  return {
+    token: `${payload}.${signature}`,
+    prompt: puzzle.prompt,
+    kind: puzzle.kind,
+    length: puzzle.answer.length,
+    ...(await renderImage(puzzle.chars)),
+  };
 }
 
 export const sameText = (a: string, b: string) => {

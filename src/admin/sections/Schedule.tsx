@@ -1,7 +1,15 @@
 // Entregas del cronograma: TP, TSP y objetivos, con su fecha y las carreras a las que aplican.
 import { useMemo, useState } from 'react';
 import { Copy, Eye, EyeOff, Pencil, Plus, Trash2 } from 'lucide-react';
-import { EVAL_KINDS, EVAL_KIND_LABEL, activeSubjects, isoWeek, type EvalKind, type Evaluation, type SiteContent } from '../../../shared/content';
+import {
+  EVAL_KINDS,
+  EVAL_KIND_LABEL,
+  activeSubjects,
+  isoWeek,
+  type EvalKind,
+  type Evaluation,
+  type SiteContent,
+} from '../../../shared/content';
 import { addDays, formatDate, getCaracasDateKey } from '../../lib/dates';
 import { DateField } from '../DateField';
 import { Badge, Button, Check, DeleteButton, Empty, Panel, SectionTitle, Segmented, Select, Text, useDraft } from '../ui';
@@ -25,10 +33,11 @@ const KIND_TONE: Record<EvalKind, 'blue' | 'amber' | 'green'> = { TP: 'blue', TS
 function EvaluationForm({ evaluation }: { evaluation: Evaluation }) {
   const { draft, update } = useDraft();
   const options = useMemo(() => subjectOptions(draft), [draft]);
-  const set = (recipe: (e: Evaluation) => void) => update(d => {
-    const target = d.evaluations.find(e => e.id === evaluation.id);
-    if (target) recipe(target);
-  });
+  const set = (recipe: (e: Evaluation) => void) =>
+    update(d => {
+      const target = d.evaluations.find(e => e.id === evaluation.id);
+      if (target) recipe(target);
+    });
   const known = options.has(evaluation.code);
   const tspDue = evaluation.kind === 'TSP' && evaluation.date ? addDays(evaluation.date, Math.ceil(draft.lapso.tspHours / 24)) : null;
 
@@ -39,7 +48,12 @@ function EvaluationForm({ evaluation }: { evaluation: Evaluation }) {
         className="sm:col-span-4"
         value={known ? evaluation.code : ''}
         placeholder={known ? undefined : 'Elige la asignatura'}
-        onChange={code => set(e => { e.code = code; e.careers = options.get(code)?.careers ?? []; })}
+        onChange={code =>
+          set(e => {
+            e.code = code;
+            e.careers = options.get(code)?.careers ?? [];
+          })
+        }
         options={[...options].map(([code, s]) => ({ value: code, label: `${code} ${s.name} (${s.careers.join(', ')})` }))}
         hint={known ? undefined : `La ${evaluation.code} no está en el semestre en curso de ninguna carrera.`}
       />
@@ -47,17 +61,50 @@ function EvaluationForm({ evaluation }: { evaluation: Evaluation }) {
         label="Tipo"
         className="sm:col-span-2"
         value={evaluation.kind}
-        onChange={v => set(e => { e.kind = v as EvalKind; })}
+        onChange={v =>
+          set(e => {
+            e.kind = v as EvalKind;
+          })
+        }
         options={EVAL_KINDS.map(k => ({ value: k, label: EVAL_KIND_LABEL[k] }))}
       />
-      <Text label="Evaluación" className="sm:col-span-2" value={evaluation.evalType} onChange={v => set(e => { e.evalType = v; })} placeholder="TP1, TSP2, Obj I.3" maxLength={30} />
-      <Text label="Descripción" className="sm:col-span-4" value={evaluation.description} onChange={v => set(e => { e.description = v; })} maxLength={200} />
+      <Text
+        label="Evaluación"
+        className="sm:col-span-2"
+        value={evaluation.evalType}
+        onChange={v =>
+          set(e => {
+            e.evalType = v;
+          })
+        }
+        placeholder="TP1, TSP2, Obj I.3"
+        maxLength={30}
+      />
+      <Text
+        label="Descripción"
+        className="sm:col-span-4"
+        value={evaluation.description}
+        onChange={v =>
+          set(e => {
+            e.description = v;
+          })
+        }
+        maxLength={200}
+      />
       <DateField
         label={evaluation.kind === 'TSP' ? 'Fecha en que el SDA lo publica' : 'Fecha límite de entrega'}
         className="sm:col-span-2"
         value={evaluation.date}
-        onChange={v => set(e => { e.date = v; })}
-        hint={evaluation.date ? `Semana ${isoWeek(evaluation.date)}${tspDue ? `. Se entrega a más tardar el ${formatDate(tspDue)}.` : '.'}` : undefined}
+        onChange={v =>
+          set(e => {
+            e.date = v;
+          })
+        }
+        hint={
+          evaluation.date
+            ? `Semana ${isoWeek(evaluation.date)}${tspDue ? `. Se entrega a más tardar el ${formatDate(tspDue)}.` : '.'}`
+            : undefined
+        }
       />
       <fieldset className="sm:col-span-4">
         <legend className="mb-1 text-sm font-bold text-slate-800">Carreras</legend>
@@ -67,7 +114,11 @@ function EvaluationForm({ evaluation }: { evaluation: Evaluation }) {
               key={c.id}
               label={`${c.short} (${c.id})`}
               checked={evaluation.careers.includes(c.id)}
-              onChange={on => set(e => { e.careers = on ? [...new Set([...e.careers, c.id])] : e.careers.filter(x => x !== c.id); })}
+              onChange={on =>
+                set(e => {
+                  e.careers = on ? [...new Set([...e.careers, c.id])] : e.careers.filter(x => x !== c.id);
+                })
+              }
             />
           ))}
         </div>
@@ -77,7 +128,12 @@ function EvaluationForm({ evaluation }: { evaluation: Evaluation }) {
           label="Ocultar en el sitio"
           hint="No sale en el cronograma ni en su carrera, pero no se borra. Sirve para guardar una entrega sin mostrarla."
           checked={Boolean(evaluation.hidden)}
-          onChange={v => set(e => { if (v) e.hidden = true; else delete e.hidden; })}
+          onChange={v =>
+            set(e => {
+              if (v) e.hidden = true;
+              else delete e.hidden;
+            })
+          }
         />
       </div>
     </div>
@@ -109,27 +165,56 @@ function PastControls() {
   const isPast = (e: Evaluation) => Boolean(e.date) && (e.kind === 'TSP' ? addDays(e.date, tspDays) : e.date) < today;
   const past = draft.evaluations.filter(isPast);
   return (
-    <Panel className="mb-4" title="Entregas pasadas" description="Las que ya vencieron. En el sitio salen al final, en la lista plegable &quot;Ver entregas pasadas&quot;.">
+    <Panel
+      className="mb-4"
+      title="Entregas pasadas"
+      description='Las que ya vencieron. En el sitio salen al final, en la lista plegable "Ver entregas pasadas".'
+    >
       <div className="flex flex-wrap items-end justify-between gap-3">
         <Check
           label="Mostrar la lista de entregas pasadas en el sitio"
           hint="Si la apagas, los estudiantes solo ven lo que viene."
           checked={draft.site.showPast !== false}
-          onChange={v => update(d => { d.site.showPast = v; })}
+          onChange={v =>
+            update(d => {
+              d.site.showPast = v;
+            })
+          }
         />
         {asking ? (
           <span className="inline-flex flex-wrap items-center gap-1.5 rounded-xl bg-red-50 px-2 py-1 ring-1 ring-inset ring-red-200">
             <span className="text-xs font-bold text-red-900">¿Borrar las {past.length} entregas pasadas?</span>
-            <Button small tone="danger" onClick={() => { update(d => { d.evaluations = d.evaluations.filter(e => !isPast(e)); }); setAsking(false); }}>Sí, borrar</Button>
-            <Button small tone="ghost" onClick={() => setAsking(false)}>Cancelar</Button>
+            <Button
+              small
+              tone="danger"
+              onClick={() => {
+                update(d => {
+                  d.evaluations = d.evaluations.filter(e => !isPast(e));
+                });
+                setAsking(false);
+              }}
+            >
+              Sí, borrar
+            </Button>
+            <Button small tone="ghost" onClick={() => setAsking(false)}>
+              Cancelar
+            </Button>
           </span>
         ) : (
-          <Button Icon={Trash2} tone="ghost" className="text-red-700 hover:bg-red-50" disabled={past.length === 0} onClick={() => setAsking(true)}>
+          <Button
+            Icon={Trash2}
+            tone="ghost"
+            className="text-red-700 hover:bg-red-50"
+            disabled={past.length === 0}
+            onClick={() => setAsking(true)}
+          >
             {past.length ? `Borrar las ${past.length} pasadas` : 'No hay pasadas'}
           </Button>
         )}
       </div>
-      <p className="mt-2 text-xs text-slate-500">Nada se aplica hasta que toques Guardar cambios. Si te equivocas, en Historial puedes volver atrás.</p>
+      <p className="mt-2 text-xs text-slate-500">
+        Nada se aplica hasta que toques Guardar cambios. Si te equivocas, en Historial puedes volver atrás.
+      </p>
     </Panel>
   );
 }
@@ -155,13 +240,25 @@ export default function Schedule() {
     const options = subjectOptions(draft);
     const [code, info] = [...options][0] ?? ['', { careers: [] as string[] }];
     const id = nextId();
-    update(d => { d.evaluations.push({ id, code, kind: 'TP', evalType: '', description: '', date: today, careers: career !== 'todas' ? [career] : info.careers }); });
+    update(d => {
+      d.evaluations.push({
+        id,
+        code,
+        kind: 'TP',
+        evalType: '',
+        description: '',
+        date: today,
+        careers: career !== 'todas' ? [career] : info.careers,
+      });
+    });
     setEditing(id);
   };
 
   const duplicate = (e: Evaluation) => {
     const id = nextId();
-    update(d => { d.evaluations.push({ ...structuredClone(e), id, evalType: e.evalType }); });
+    update(d => {
+      d.evaluations.push({ ...structuredClone(e), id, evalType: e.evalType });
+    });
     setEditing(id);
   };
 
@@ -170,7 +267,11 @@ export default function Schedule() {
       <SectionTitle
         title="Cronograma"
         description="Cada entrega sale en el cronograma general, en su carrera y en la tarjeta de aviso cuando se acerca."
-        actions={<Button tone="primary" Icon={Plus} onClick={add}>Agregar entrega</Button>}
+        actions={
+          <Button tone="primary" Icon={Plus} onClick={add}>
+            Agregar entrega
+          </Button>
+        }
       />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <Segmented
@@ -186,7 +287,13 @@ export default function Schedule() {
 
       <Panel>
         {list.length === 0 ? (
-          <Empty action={<Button Icon={Plus} onClick={add}>Agregar entrega</Button>}>
+          <Empty
+            action={
+              <Button Icon={Plus} onClick={add}>
+                Agregar entrega
+              </Button>
+            }
+          >
             {draft.evaluations.length === 0 ? 'Todavía no hay entregas cargadas.' : 'No hay entregas próximas con este filtro.'}
           </Empty>
         ) : (
@@ -197,22 +304,58 @@ export default function Schedule() {
               return (
                 <li key={e.id} className="py-2">
                   <div className="flex items-center gap-2">
-                    <button type="button" onClick={() => setEditing(isOpen ? null : e.id)} aria-expanded={isOpen} className="flex min-h-12 min-w-0 flex-1 items-center gap-3 text-left">
-                      <span className={`w-14 shrink-0 text-sm font-bold tabular-nums ${past ? 'text-slate-400' : 'text-ink'}`}>{e.date ? formatDate(e.date).slice(0, 5) : '¿?'}</span>
+                    <button
+                      type="button"
+                      onClick={() => setEditing(isOpen ? null : e.id)}
+                      aria-expanded={isOpen}
+                      className="flex min-h-12 min-w-0 flex-1 items-center gap-3 text-left"
+                    >
+                      <span className={`w-14 shrink-0 text-sm font-bold tabular-nums ${past ? 'text-slate-400' : 'text-ink'}`}>
+                        {e.date ? formatDate(e.date).slice(0, 5) : '¿?'}
+                      </span>
                       <span className="min-w-0">
                         <span className="flex flex-wrap items-center gap-1.5">
                           <Badge tone={KIND_TONE[e.kind]}>{e.kind}</Badge>
-                          <span className="text-sm font-bold text-ink">{e.code} {e.evalType || 'sin nombre'}</span>
+                          <span className="text-sm font-bold text-ink">
+                            {e.code} {e.evalType || 'sin nombre'}
+                          </span>
                           <span className="text-xs tabular-nums text-slate-500">{e.careers.join(', ')}</span>
                           {e.hidden && <Badge tone="amber">Oculta</Badge>}
                         </span>
                         <span className="block truncate text-xs text-slate-600">{e.description || 'Sin descripción'}</span>
                       </span>
                     </button>
-                    <span className="hidden sm:inline-flex"><Button small tone="ghost" Icon={Pencil} onClick={() => setEditing(isOpen ? null : e.id)}>{isOpen ? 'Cerrar' : 'Editar'}</Button></span>
-                    <span className="hidden sm:inline-flex"><Button small tone="ghost" Icon={Copy} onClick={() => duplicate(e)}>Duplicar</Button></span>
-                    <IconToggle hidden={Boolean(e.hidden)} onToggle={() => update(d => { const t = d.evaluations.find(x => x.id === e.id); if (t) { if (t.hidden) delete t.hidden; else t.hidden = true; } })} />
-                    <DeleteButton what={`${e.code} ${e.evalType}`.trim()} onConfirm={() => { update(d => { d.evaluations = d.evaluations.filter(x => x.id !== e.id); }); setEditing(null); }} />
+                    <span className="hidden sm:inline-flex">
+                      <Button small tone="ghost" Icon={Pencil} onClick={() => setEditing(isOpen ? null : e.id)}>
+                        {isOpen ? 'Cerrar' : 'Editar'}
+                      </Button>
+                    </span>
+                    <span className="hidden sm:inline-flex">
+                      <Button small tone="ghost" Icon={Copy} onClick={() => duplicate(e)}>
+                        Duplicar
+                      </Button>
+                    </span>
+                    <IconToggle
+                      hidden={Boolean(e.hidden)}
+                      onToggle={() =>
+                        update(d => {
+                          const t = d.evaluations.find(x => x.id === e.id);
+                          if (t) {
+                            if (t.hidden) delete t.hidden;
+                            else t.hidden = true;
+                          }
+                        })
+                      }
+                    />
+                    <DeleteButton
+                      what={`${e.code} ${e.evalType}`.trim()}
+                      onConfirm={() => {
+                        update(d => {
+                          d.evaluations = d.evaluations.filter(x => x.id !== e.id);
+                        });
+                        setEditing(null);
+                      }}
+                    />
                   </div>
                   {isOpen && <EvaluationForm evaluation={e} />}
                 </li>
@@ -221,7 +364,10 @@ export default function Schedule() {
           </ul>
         )}
       </Panel>
-      <p className="mt-3 text-xs text-slate-500">Las asignaturas del semestre en curso que no tengan ninguna entrega salen en el sitio con el aviso "aún no están en este cronograma".</p>
+      <p className="mt-3 text-xs text-slate-500">
+        Las asignaturas del semestre en curso que no tengan ninguna entrega salen en el sitio con el aviso "aún no están en este
+        cronograma".
+      </p>
     </>
   );
 }

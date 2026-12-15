@@ -11,14 +11,37 @@
 // - Puerta: sin la cookie que deja el enlace /admin?llave=ADMIN_DOOR_KEY, toda la API del panel responde
 //   "no encontrado". Un extraño que escribe /admin no ve ni siquiera la pantalla de entrada.
 import {
-  PASSWORD_MIN, USERNAME_RE,
-  type AdminComment, type AdminCommentsPage, type AdminMe, type AdminStats, type AdminUser, type CommentFilter, type HistoryEntry, type LogEntry, type SessionInfo,
+  PASSWORD_MIN,
+  USERNAME_RE,
+  type AdminComment,
+  type AdminCommentsPage,
+  type AdminMe,
+  type AdminStats,
+  type AdminUser,
+  type CommentFilter,
+  type HistoryEntry,
+  type LogEntry,
+  type SessionInfo,
 } from '../shared/admin';
 import { ContentError, validateContent } from '../shared/content';
 import { createChallenge, readToken, sameText, sign } from './captcha';
 import { loadContent, saveContent } from './content';
 import { adminNews } from './news';
-import { DAY, HOUR, MINUTE, countSince, fail, ipHashOf, isHttps, json, readJson, readSettings, sameOrigin, writeSettings, type Env } from './http';
+import {
+  DAY,
+  HOUR,
+  MINUTE,
+  countSince,
+  fail,
+  ipHashOf,
+  isHttps,
+  json,
+  readJson,
+  readSettings,
+  sameOrigin,
+  writeSettings,
+  type Env,
+} from './http';
 
 const ITERATIONS = 100_000; // el máximo que permite Cloudflare Workers
 const SESSION_TTL = 12 * HOUR;
@@ -87,16 +110,39 @@ function passwordProblem(password: unknown, username: string) {
 /* ---------------- Sesiones ---------------- */
 
 const sha256 = async (text: string) =>
-  [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))].map(b => b.toString(16).padStart(2, '0')).join('');
+  [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))]
+    .map(b => b.toString(16).padStart(2, '0'))
+    .join('');
 
-const readCookie = (request: Request) => new RegExp(`(?:^|;\\s*)${COOKIE}=([A-Za-z0-9_-]{20,})`).exec(request.headers.get('Cookie') ?? '')?.[1];
+const readCookie = (request: Request) =>
+  new RegExp(`(?:^|;\\s*)${COOKIE}=([A-Za-z0-9_-]{20,})`).exec(request.headers.get('Cookie') ?? '')?.[1];
 
 const cookieHeader = (request: Request, value: string, maxAge: number) =>
   `${COOKIE}=${value}; Path=/api/admin; Max-Age=${maxAge}; HttpOnly; SameSite=Strict${isHttps(request) ? '; Secure' : ''}`;
 
 function describeDevice(agent: string) {
-  const os = /Android/.test(agent) ? 'Android' : /iPhone|iPad/.test(agent) ? 'iPhone o iPad' : /Windows/.test(agent) ? 'Windows' : /Mac OS/.test(agent) ? 'Mac' : /Linux/.test(agent) ? 'Linux' : 'Otro sistema';
-  const browser = /Edg\//.test(agent) ? 'Edge' : /OPR\//.test(agent) ? 'Opera' : /Firefox\//.test(agent) ? 'Firefox' : /Chrome\//.test(agent) ? 'Chrome' : /Safari\//.test(agent) ? 'Safari' : 'otro navegador';
+  const os = /Android/.test(agent)
+    ? 'Android'
+    : /iPhone|iPad/.test(agent)
+      ? 'iPhone o iPad'
+      : /Windows/.test(agent)
+        ? 'Windows'
+        : /Mac OS/.test(agent)
+          ? 'Mac'
+          : /Linux/.test(agent)
+            ? 'Linux'
+            : 'Otro sistema';
+  const browser = /Edg\//.test(agent)
+    ? 'Edge'
+    : /OPR\//.test(agent)
+      ? 'Opera'
+      : /Firefox\//.test(agent)
+        ? 'Firefox'
+        : /Chrome\//.test(agent)
+          ? 'Chrome'
+          : /Safari\//.test(agent)
+            ? 'Safari'
+            : 'otro navegador';
   return `${browser} en ${os}`;
 }
 
@@ -106,13 +152,19 @@ interface Session {
 }
 
 async function createSession(request: Request, env: Env, username: string, ipHash: string) {
-  const token = toB64(crypto.getRandomValues(new Uint8Array(32))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const token = toB64(crypto.getRandomValues(new Uint8Array(32)))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
   const now = Date.now();
-  await env.DB
-    .prepare(`INSERT INTO admin_sessions (token_hash, username, created_at, expires_at, last_seen, ip_hash, agent) VALUES (?, ?, ?, ?, ?, ?, ?)`)
+  await env.DB.prepare(
+    `INSERT INTO admin_sessions (token_hash, username, created_at, expires_at, last_seen, ip_hash, agent) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+  )
     .bind(await sha256(token), username, now, now + SESSION_TTL, now, ipHash, (request.headers.get('User-Agent') ?? '').slice(0, 300))
     .run();
-  await env.DB.prepare(`DELETE FROM admin_sessions WHERE expires_at < ? OR last_seen < ?`).bind(now, now - SESSION_IDLE).run();
+  await env.DB.prepare(`DELETE FROM admin_sessions WHERE expires_at < ? OR last_seen < ?`)
+    .bind(now, now - SESSION_IDLE)
+    .run();
   return cookieHeader(request, token, SESSION_TTL / 1000);
 }
 
@@ -121,8 +173,9 @@ async function readSession(request: Request, env: Env): Promise<Session | null> 
   if (!token) return null;
   const tokenHash = await sha256(token);
   const now = Date.now();
-  const row = await env.DB
-    .prepare(`SELECT s.username, s.expires_at, s.last_seen, a.name FROM admin_sessions s JOIN admins a ON a.username = s.username WHERE s.token_hash = ?`)
+  const row = await env.DB.prepare(
+    `SELECT s.username, s.expires_at, s.last_seen, a.name FROM admin_sessions s JOIN admins a ON a.username = s.username WHERE s.token_hash = ?`,
+  )
     .bind(tokenHash)
     .first<{ username: string; expires_at: number; last_seen: number; name: string }>();
   if (!row) return null;
@@ -137,22 +190,38 @@ async function readSession(request: Request, env: Env): Promise<Session | null> 
 }
 
 const log = (env: Env, username: string, action: string, detail = '') =>
-  env.DB.prepare(`INSERT INTO admin_log (username, action, detail, created_at) VALUES (?, ?, ?, ?)`).bind(username, action, detail.slice(0, 300), Date.now()).run();
+  env.DB.prepare(`INSERT INTO admin_log (username, action, detail, created_at) VALUES (?, ?, ?, ?)`)
+    .bind(username, action, detail.slice(0, 300), Date.now())
+    .run();
 
 /* ---------------- Intentos de ingreso ---------------- */
 
 async function tooManyAttempts(env: Env, ipHash: string) {
   const now = Date.now();
-  const mine = await countSince(env, `SELECT COUNT(*) AS n FROM admin_attempts WHERE ip_hash = ? AND ok = 0 AND created_at > ?`, ipHash, now - LOGIN_LIMIT.window);
+  const mine = await countSince(
+    env,
+    `SELECT COUNT(*) AS n FROM admin_attempts WHERE ip_hash = ? AND ok = 0 AND created_at > ?`,
+    ipHash,
+    now - LOGIN_LIMIT.window,
+  );
   if (mine >= LOGIN_LIMIT.perIp) return 'Demasiados intentos fallidos. Espera 15 minutos.';
-  const all = await countSince(env, `SELECT COUNT(*) AS n FROM admin_attempts WHERE ok = 0 AND created_at > ?`, now - LOGIN_LIMIT.globalWindow);
+  const all = await countSince(
+    env,
+    `SELECT COUNT(*) AS n FROM admin_attempts WHERE ok = 0 AND created_at > ?`,
+    now - LOGIN_LIMIT.globalWindow,
+  );
   if (all >= LOGIN_LIMIT.global) return 'El ingreso está bloqueado por seguridad durante un rato. Intenta más tarde.';
   return null;
 }
 
 const recordAttempt = (env: Env, ipHash: string, kind: string, ok: boolean) =>
   env.DB.batch([
-    env.DB.prepare(`INSERT INTO admin_attempts (ip_hash, kind, ok, created_at) VALUES (?, ?, ?, ?)`).bind(ipHash, kind, ok ? 1 : 0, Date.now()),
+    env.DB.prepare(`INSERT INTO admin_attempts (ip_hash, kind, ok, created_at) VALUES (?, ?, ?, ?)`).bind(
+      ipHash,
+      kind,
+      ok ? 1 : 0,
+      Date.now(),
+    ),
     env.DB.prepare(`DELETE FROM admin_attempts WHERE created_at < ?`).bind(Date.now() - DAY),
   ]);
 
@@ -212,8 +281,7 @@ async function adminCaptcha(env: Env, key: CryptoKey, data: Record<string, unkno
   const read = await readToken(key, 'admin', token, answer);
   if (!read || !read.expiresAt) return 'La imagen de seguridad no es válida. Usa la nueva.';
   if (Date.now() > read.expiresAt) return 'La imagen de seguridad venció. Usa la nueva.';
-  const used = await env.DB
-    .prepare(`INSERT OR IGNORE INTO captcha_used (nonce, visitor, ok, expires_at) VALUES (?, ?, ?, ?)`)
+  const used = await env.DB.prepare(`INSERT OR IGNORE INTO captcha_used (nonce, visitor, ok, expires_at) VALUES (?, ?, ?, ?)`)
     .bind(`admin:${read.nonce}`, `admin:${ipHash}`, read.correct ? 1 : 0, read.expiresAt)
     .run();
   if (used.meta.changes === 0) return 'Esa imagen ya se usó. Usa la nueva.';
@@ -235,7 +303,9 @@ async function login(request: Request, env: Env, key: CryptoKey) {
   const username = cleanUsername(data?.username);
   const password = typeof data?.password === 'string' ? data.password : '';
   const row = USERNAME_RE.test(username)
-    ? await env.DB.prepare(`SELECT username, name, pass_hash FROM admins WHERE username = ?`).bind(username).first<{ username: string; name: string; pass_hash: string }>()
+    ? await env.DB.prepare(`SELECT username, name, pass_hash FROM admins WHERE username = ?`)
+        .bind(username)
+        .first<{ username: string; name: string; pass_hash: string }>()
     : null;
   const ok = (await checkPassword(password.slice(0, 200), row?.pass_hash ?? DUMMY_HASH)) && Boolean(row);
   await recordAttempt(env, ipHash, 'login', ok);
@@ -277,9 +347,10 @@ async function setup(request: Request, env: Env, key: CryptoKey) {
   const hash = await hashPassword(data!.password as string);
   const existed = Boolean(await env.DB.prepare(`SELECT 1 FROM admins WHERE username = ?`).bind(username).first());
   await env.DB.batch([
-    env.DB.prepare(`INSERT INTO admins (username, name, pass_hash, created_at, password_changed_at) VALUES (?, ?, ?, ?, ?)
-                    ON CONFLICT (username) DO UPDATE SET name = excluded.name, pass_hash = excluded.pass_hash, password_changed_at = excluded.password_changed_at`)
-      .bind(username, name, hash, now, now),
+    env.DB.prepare(
+      `INSERT INTO admins (username, name, pass_hash, created_at, password_changed_at) VALUES (?, ?, ?, ?, ?)
+                    ON CONFLICT (username) DO UPDATE SET name = excluded.name, pass_hash = excluded.pass_hash, password_changed_at = excluded.password_changed_at`,
+    ).bind(username, name, hash, now, now),
     env.DB.prepare(`DELETE FROM admin_sessions WHERE username = ?`).bind(username),
   ]);
   await log(env, username, existed ? 'Recuperó la cuenta con el código de instalación' : 'Creó la cuenta de administrador');
@@ -302,44 +373,73 @@ async function listComments(url: URL, env: Env): Promise<AdminCommentsPage> {
   const filter = (url.searchParams.get('filtro') ?? 'todos') as CommentFilter;
   const where = FILTER_SQL[filter] ?? FILTER_SQL.todos;
   const cursor = Number(url.searchParams.get('cursor')) || Number.MAX_SAFE_INTEGER;
-  const { results } = await env.DB
-    .prepare(`SELECT c.id, c.parent_id, c.nick, c.seq, c.body, c.created_at, c.edited_at, c.status,
+  const { results } = await env.DB.prepare(
+    `SELECT c.id, c.parent_id, c.nick, c.seq, c.body, c.created_at, c.edited_at, c.status,
                 (SELECT COUNT(*) FROM reports r WHERE r.comment_id = c.id) AS reports,
                 (SELECT COUNT(*) FROM comments x WHERE x.parent_id = c.id AND x.status = 'visible') AS replies
-              FROM comments c WHERE ${where} AND c.created_at < ? ORDER BY c.created_at DESC LIMIT 31`)
+              FROM comments c WHERE ${where} AND c.created_at < ? ORDER BY c.created_at DESC LIMIT 31`,
+  )
     .bind(cursor)
-    .all<{ id: string; parent_id: string | null; nick: string; seq: number; body: string; created_at: number; edited_at: number | null; status: AdminComment['status']; reports: number; replies: number }>();
+    .all<{
+      id: string;
+      parent_id: string | null;
+      nick: string;
+      seq: number;
+      body: string;
+      created_at: number;
+      edited_at: number | null;
+      status: AdminComment['status'];
+      reports: number;
+      replies: number;
+    }>();
   const page = results.slice(0, 30);
-  const counts = await env.DB
-    .prepare(`SELECT
+  const counts = await env.DB.prepare(
+    `SELECT
                 COUNT(*) AS todos,
                 SUM(CASE WHEN ${FILTER_SQL.reportados} THEN 1 ELSE 0 END) AS reportados,
                 SUM(CASE WHEN c.status = 'hidden' THEN 1 ELSE 0 END) AS ocultos,
                 SUM(CASE WHEN c.status = 'deleted' THEN 1 ELSE 0 END) AS eliminados
-              FROM comments c`)
-    .first<Record<CommentFilter, number | null>>();
+              FROM comments c`,
+  ).first<Record<CommentFilter, number | null>>();
   return {
     comments: page.map(r => ({
-      id: r.id, parentId: r.parent_id, nick: r.nick, seq: r.seq, body: r.body, createdAt: r.created_at,
-      editedAt: r.edited_at, status: r.status, reports: r.reports, replies: r.replies,
+      id: r.id,
+      parentId: r.parent_id,
+      nick: r.nick,
+      seq: r.seq,
+      body: r.body,
+      createdAt: r.created_at,
+      editedAt: r.edited_at,
+      status: r.status,
+      reports: r.reports,
+      replies: r.replies,
     })),
     nextCursor: results.length > 30 ? page[page.length - 1].created_at : null,
     counts: {
-      todos: counts?.todos ?? 0, reportados: counts?.reportados ?? 0, ocultos: counts?.ocultos ?? 0, eliminados: counts?.eliminados ?? 0,
+      todos: counts?.todos ?? 0,
+      reportados: counts?.reportados ?? 0,
+      ocultos: counts?.ocultos ?? 0,
+      eliminados: counts?.eliminados ?? 0,
     },
   };
 }
 
 async function moderate(id: string, action: string, env: Env, user: AdminUser) {
-  const row = await env.DB.prepare(`SELECT status, nick, seq FROM comments WHERE id = ?`).bind(id).first<{ status: string; nick: string; seq: number }>();
+  const row = await env.DB.prepare(`SELECT status, nick, seq FROM comments WHERE id = ?`)
+    .bind(id)
+    .first<{ status: string; nick: string; seq: number }>();
   if (!row) return fail('Ese comentario no existe.', 404);
   const who = `${row.nick}${row.seq > 1 ? ` ${row.seq}` : ''}`;
   const now = Date.now();
-  const modLog = (text: string) => env.DB.prepare(`INSERT INTO moderation_log (comment_id, action, reports, created_at) VALUES (?, ?, 0, ?)`).bind(id, text, now);
+  const modLog = (text: string) =>
+    env.DB.prepare(`INSERT INTO moderation_log (comment_id, action, reports, created_at) VALUES (?, ?, 0, ?)`).bind(id, text, now);
 
   if (action === 'ocultar') {
     if (row.status !== 'visible') return fail('Ese comentario ya no está visible.', 409);
-    await env.DB.batch([env.DB.prepare(`UPDATE comments SET status = 'hidden' WHERE id = ?`).bind(id), modLog(`ocultado por ${user.username}`)]);
+    await env.DB.batch([
+      env.DB.prepare(`UPDATE comments SET status = 'hidden' WHERE id = ?`).bind(id),
+      modLog(`ocultado por ${user.username}`),
+    ]);
     await log(env, user.username, 'Ocultó un comentario', who);
   } else if (action === 'restaurar') {
     if (row.status !== 'hidden') return fail('Solo se puede restaurar un comentario oculto.', 409);
@@ -351,7 +451,10 @@ async function moderate(id: string, action: string, env: Env, user: AdminUser) {
     ]);
     await log(env, user.username, 'Restauró un comentario', who);
   } else if (action === 'descartar-reportes') {
-    await env.DB.batch([env.DB.prepare(`DELETE FROM reports WHERE comment_id = ?`).bind(id), modLog(`reportes descartados por ${user.username}`)]);
+    await env.DB.batch([
+      env.DB.prepare(`DELETE FROM reports WHERE comment_id = ?`).bind(id),
+      modLog(`reportes descartados por ${user.username}`),
+    ]);
     await log(env, user.username, 'Descartó los reportes de un comentario', who);
   } else if (action === 'eliminar') {
     if (row.status === 'deleted') return fail('Ese comentario ya está eliminado.', 409);
@@ -371,45 +474,51 @@ async function moderate(id: string, action: string, env: Env, user: AdminUser) {
 /* ---------------- Rutas con sesión ---------------- */
 
 async function history(env: Env): Promise<HistoryEntry[]> {
-  const { results } = await env.DB
-    .prepare(`SELECT version, saved_at, saved_by, summary FROM content_history ORDER BY version DESC LIMIT 60`)
-    .all<{ version: number; saved_at: number; saved_by: string; summary: string }>();
+  const { results } = await env.DB.prepare(
+    `SELECT version, saved_at, saved_by, summary FROM content_history ORDER BY version DESC LIMIT 60`,
+  ).all<{ version: number; saved_at: number; saved_by: string; summary: string }>();
   return results.map(r => ({ version: r.version, savedAt: r.saved_at, savedBy: r.saved_by, summary: r.summary }));
 }
 
 async function activity(env: Env): Promise<LogEntry[]> {
-  const admin = (await env.DB
-    .prepare(`SELECT created_at, username, action, detail FROM admin_log ORDER BY id DESC LIMIT 80`)
-    .all<{ created_at: number; username: string; action: string; detail: string }>()).results
-    .map(r => ({ at: r.created_at, who: r.username, action: r.action, detail: r.detail }));
-  const automatic = (await env.DB
-    .prepare(`SELECT m.created_at, m.action, m.reports, c.nick, c.seq FROM moderation_log m LEFT JOIN comments c ON c.id = m.comment_id
-              WHERE m.action IN ('retirado por reportes', 'eliminado por su autor') ORDER BY m.id DESC LIMIT 40`)
-    .all<{ created_at: number; action: string; reports: number; nick: string | null; seq: number | null }>()).results
-    .map(r => ({
-      at: r.created_at,
-      who: 'sistema',
-      action: r.action === 'eliminado por su autor' ? 'Un usuario eliminó su comentario' : `Comentario ${r.action}`,
-      detail: `${r.nick ?? ''}${r.seq && r.seq > 1 ? ` ${r.seq}` : ''}${r.reports ? `, ${r.reports} reportes` : ''}`,
-    }));
+  const admin = (
+    await env.DB.prepare(`SELECT created_at, username, action, detail FROM admin_log ORDER BY id DESC LIMIT 80`).all<{
+      created_at: number;
+      username: string;
+      action: string;
+      detail: string;
+    }>()
+  ).results.map(r => ({ at: r.created_at, who: r.username, action: r.action, detail: r.detail }));
+  const automatic = (
+    await env.DB.prepare(
+      `SELECT m.created_at, m.action, m.reports, c.nick, c.seq FROM moderation_log m LEFT JOIN comments c ON c.id = m.comment_id
+              WHERE m.action IN ('retirado por reportes', 'eliminado por su autor') ORDER BY m.id DESC LIMIT 40`,
+    ).all<{ created_at: number; action: string; reports: number; nick: string | null; seq: number | null }>()
+  ).results.map(r => ({
+    at: r.created_at,
+    who: 'sistema',
+    action: r.action === 'eliminado por su autor' ? 'Un usuario eliminó su comentario' : `Comentario ${r.action}`,
+    detail: `${r.nick ?? ''}${r.seq && r.seq > 1 ? ` ${r.seq}` : ''}${r.reports ? `, ${r.reports} reportes` : ''}`,
+  }));
   return [...admin, ...automatic].sort((a, b) => b.at - a.at).slice(0, 100);
 }
 
 async function stats(env: Env): Promise<AdminStats> {
-  const row = await env.DB
-    .prepare(`SELECT
+  const row = await env.DB.prepare(
+    `SELECT
                 SUM(CASE WHEN status = 'visible' THEN 1 ELSE 0 END) AS visible,
                 SUM(CASE WHEN status = 'visible' AND EXISTS (SELECT 1 FROM reports r WHERE r.comment_id = comments.id) THEN 1 ELSE 0 END) AS reported,
                 SUM(CASE WHEN status = 'hidden' THEN 1 ELSE 0 END) AS hidden
-              FROM comments`)
-    .first<{ visible: number | null; reported: number | null; hidden: number | null }>();
+              FROM comments`,
+  ).first<{ visible: number | null; reported: number | null; hidden: number | null }>();
   const [lastSave] = (await history(env)).filter(h => h.savedBy !== 'sistema');
   return { visible: row?.visible ?? 0, reported: row?.reported ?? 0, hidden: row?.hidden ?? 0, lastSave: lastSave ?? null };
 }
 
 async function sessions(env: Env, session: Session): Promise<SessionInfo[]> {
-  const { results } = await env.DB
-    .prepare(`SELECT token_hash, created_at, last_seen, agent FROM admin_sessions WHERE username = ? AND expires_at > ? ORDER BY last_seen DESC`)
+  const { results } = await env.DB.prepare(
+    `SELECT token_hash, created_at, last_seen, agent FROM admin_sessions WHERE username = ? AND expires_at > ? ORDER BY last_seen DESC`,
+  )
     .bind(session.user.username, Date.now())
     .all<{ token_hash: string; created_at: number; last_seen: number; agent: string }>();
   return results.map(r => ({
@@ -423,7 +532,9 @@ async function sessions(env: Env, session: Session): Promise<SessionInfo[]> {
 
 async function changePassword(request: Request, env: Env, session: Session) {
   const data = await readJson(request);
-  const row = await env.DB.prepare(`SELECT pass_hash FROM admins WHERE username = ?`).bind(session.user.username).first<{ pass_hash: string }>();
+  const row = await env.DB.prepare(`SELECT pass_hash FROM admins WHERE username = ?`)
+    .bind(session.user.username)
+    .first<{ pass_hash: string }>();
   if (!row || typeof data?.current !== 'string' || !(await checkPassword(data.current.slice(0, 200), row.pass_hash))) {
     return fail('La contraseña actual no es correcta.', 403);
   }
@@ -431,7 +542,11 @@ async function changePassword(request: Request, env: Env, session: Session) {
   if (problem) return fail(problem);
   if (data.next === data.current) return fail('La contraseña nueva debe ser distinta de la actual.');
   await env.DB.batch([
-    env.DB.prepare(`UPDATE admins SET pass_hash = ?, password_changed_at = ? WHERE username = ?`).bind(await hashPassword(data.next as string), Date.now(), session.user.username),
+    env.DB.prepare(`UPDATE admins SET pass_hash = ?, password_changed_at = ? WHERE username = ?`).bind(
+      await hashPassword(data.next as string),
+      Date.now(),
+      session.user.username,
+    ),
     // Se cierran las demás sesiones: si alguien más tenía acceso, lo pierde.
     env.DB.prepare(`DELETE FROM admin_sessions WHERE username = ? AND token_hash != ?`).bind(session.user.username, session.tokenHash),
   ]);
@@ -445,7 +560,8 @@ async function putContent(request: Request, env: Env, session: Session) {
   if (typeof data.baseVersion !== 'number') return fail('Falta la versión de partida.');
   try {
     const result = await saveContent(env, data.content, data.baseVersion, session.user.username);
-    if (result.conflict) return json({ error: 'Alguien guardó cambios mientras editabas. Recarga para ver la versión nueva.', version: result.version }, 409);
+    if (result.conflict)
+      return json({ error: 'Alguien guardó cambios mientras editabas. Recarga para ver la versión nueva.', version: result.version }, 409);
     await log(env, session.user.username, `Guardó la versión ${result.content.version}`, result.summary);
     return json({ content: result.content });
   } catch (error) {
@@ -491,7 +607,8 @@ async function authedRoute(request: Request, url: URL, parts: string[], env: Env
   const { method } = request;
   const [section, id, action] = parts; // después de /api/admin/
 
-  if (section === 'news') return adminNews(request, env, id, action, session.user.username, (what, detail) => log(env, session.user.username, what, detail));
+  if (section === 'news')
+    return adminNews(request, env, id, action, session.user.username, (what, detail) => log(env, session.user.username, what, detail));
 
   if (method === 'GET') {
     if (section === 'content' && !id) return json({ content: await loadContent(env) });
@@ -514,7 +631,9 @@ async function authedRoute(request: Request, url: URL, parts: string[], env: Env
   if (method === 'POST' && section === 'comments' && id && action) return moderate(id, action, env, session.user);
   if (method === 'POST' && section === 'password') return changePassword(request, env, session);
   if (method === 'POST' && section === 'sessions' && id === 'close-others') {
-    await env.DB.prepare(`DELETE FROM admin_sessions WHERE username = ? AND token_hash != ?`).bind(session.user.username, session.tokenHash).run();
+    await env.DB.prepare(`DELETE FROM admin_sessions WHERE username = ? AND token_hash != ?`)
+      .bind(session.user.username, session.tokenHash)
+      .run();
     await log(env, session.user.username, 'Cerró las demás sesiones');
     return json({ ok: true });
   }
@@ -548,7 +667,8 @@ export async function handleAdmin(request: Request, env: Env, key: CryptoKey) {
     // Solo la propia página puede pedir cambios, y siempre en JSON.
     if (!sameOrigin(request)) return fail('Origen no permitido.', 403);
     // Única excepción al JSON: subir una foto de Novedades (el servidor revisa sus bytes).
-    const isPhoto = parts[0] === 'news' && parts[1] === 'media' && /^image\/(webp|jpeg|png)$/.test(request.headers.get('content-type') ?? '');
+    const isPhoto =
+      parts[0] === 'news' && parts[1] === 'media' && /^image\/(webp|jpeg|png)$/.test(request.headers.get('content-type') ?? '');
     if (!isPhoto && !request.headers.get('content-type')?.startsWith('application/json')) return fail('Formato no permitido.', 415);
   }
 

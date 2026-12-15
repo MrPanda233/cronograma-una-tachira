@@ -48,7 +48,9 @@ export async function readJson(request: Request, maxBytes = 4096): Promise<Recor
 }
 
 export async function countSince(env: Env, sql: string, ...params: (string | number)[]) {
-  const row = await env.DB.prepare(sql).bind(...params).first<{ n: number }>();
+  const row = await env.DB.prepare(sql)
+    .bind(...params)
+    .first<{ n: number }>();
   return row?.n ?? 0;
 }
 
@@ -80,9 +82,10 @@ export interface Settings {
 const DEFAULT_REPORT_LIMIT = 3;
 
 export async function readSettings(env: Env): Promise<Settings> {
-  const { results } = await env.DB
-    .prepare(`SELECT key, value FROM settings WHERE key IN ('comments_open', 'report_limit')`)
-    .all<{ key: string; value: string }>();
+  const { results } = await env.DB.prepare(`SELECT key, value FROM settings WHERE key IN ('comments_open', 'report_limit')`).all<{
+    key: string;
+    value: string;
+  }>();
   const saved = Object.fromEntries(results.map(r => [r.key, r.value]));
   const open = saved.comments_open ?? (env.COMMENTS_OPEN === 'false' ? '0' : '1');
   const limit = Number(saved.report_limit ?? env.REPORT_LIMIT);
@@ -94,7 +97,11 @@ export async function readSettings(env: Env): Promise<Settings> {
 
 export async function writeSettings(env: Env, settings: Settings) {
   await env.DB.batch([
-    env.DB.prepare(`INSERT INTO settings (key, value) VALUES ('comments_open', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`).bind(settings.commentsOpen ? '1' : '0'),
-    env.DB.prepare(`INSERT INTO settings (key, value) VALUES ('report_limit', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`).bind(String(settings.reportLimit)),
+    env.DB.prepare(
+      `INSERT INTO settings (key, value) VALUES ('comments_open', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+    ).bind(settings.commentsOpen ? '1' : '0'),
+    env.DB.prepare(
+      `INSERT INTO settings (key, value) VALUES ('report_limit', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+    ).bind(String(settings.reportLimit)),
   ]);
 }

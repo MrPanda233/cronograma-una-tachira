@@ -9,7 +9,12 @@ import { careerIcon } from '../lib/icons';
 
 const MENU_WIDTH = 320;
 
-export function CareerMenu({ careers, activeId, onSelect, underline }: {
+export function CareerMenu({
+  careers,
+  activeId,
+  onSelect,
+  underline,
+}: {
   careers: Career[];
   activeId: string | null;
   onSelect: (career: Career) => void;
@@ -59,12 +64,23 @@ export function CareerMenu({ careers, activeId, onSelect, underline }: {
     const items = [...(menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]') ?? [])];
     const index = items.indexOf(document.activeElement as HTMLButtonElement);
     const go = (i: number) => items[(i + items.length) % items.length]?.focus();
-    if (e.key === 'ArrowDown') { e.preventDefault(); go(index + 1); }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); go(index - 1); }
-    else if (e.key === 'Home') { e.preventDefault(); go(0); }
-    else if (e.key === 'End') { e.preventDefault(); go(items.length - 1); }
-    else if (e.key === 'Escape') { e.preventDefault(); setOpen(false); buttonRef.current?.focus(); }
-    else if (e.key === 'Tab') setOpen(false);
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      go(index + 1);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      go(index - 1);
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      go(0);
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      go(items.length - 1);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      setOpen(false);
+      buttonRef.current?.focus();
+    } else if (e.key === 'Tab') setOpen(false);
   };
 
   return (
@@ -73,7 +89,12 @@ export function CareerMenu({ careers, activeId, onSelect, underline }: {
         ref={buttonRef}
         type="button"
         onClick={() => setOpen(v => !v)}
-        onKeyDown={e => { if (e.key === 'ArrowDown' && !open) { e.preventDefault(); setOpen(true); } }}
+        onKeyDown={e => {
+          if (e.key === 'ArrowDown' && !open) {
+            e.preventDefault();
+            setOpen(true);
+          }
+        }}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-current={active ? 'page' : undefined}
@@ -84,9 +105,13 @@ export function CareerMenu({ careers, activeId, onSelect, underline }: {
         {active ? (
           <>
             <span className="lg:hidden">{active.id}</span>
-            <span className="hidden max-w-[14rem] truncate lg:inline">{active.short} ({active.id})</span>
+            <span className="hidden max-w-[14rem] truncate lg:inline">
+              {active.short} ({active.id})
+            </span>
           </>
-        ) : 'Carreras'}
+        ) : (
+          'Carreras'
+        )}
         <m.span animate={{ rotate: open ? 180 : 0 }} transition={{ duration: 0.18 }} className="flex">
           <ChevronDown className="h-4 w-4 shrink-0" aria-hidden="true" />
         </m.span>
@@ -94,47 +119,57 @@ export function CareerMenu({ careers, activeId, onSelect, underline }: {
       </button>
 
       {/* Va directo en <body>: la barra tiene desenfoque de fondo y eso movería un menú fijo. */}
-      {createPortal(<AnimatePresence>
-        {open && (
-          <m.div
-            ref={menuRef}
-            role="menu"
-            aria-label="Carreras"
-            onKeyDown={onMenuKey}
-            initial={{ opacity: 0, y: -4, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -4, scale: 0.98, transition: { duration: 0.1 } }}
-            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-            style={{ top: pos.top, left: pos.left, width: pos.width, transformOrigin: 'top center' }}
-            className="fixed z-50 max-h-[min(70vh,28rem)] overflow-y-auto overscroll-contain rounded-2xl bg-white p-1.5 shadow-[0_2px_6px_rgba(15,34,58,0.08),0_18px_40px_-16px_rgba(15,34,58,0.35)] ring-1 ring-slate-200"
-          >
-            <p className="px-3 pb-1 pt-2 text-xs font-bold text-slate-500">Elige tu carrera</p>
-            {careers.map(c => {
-              const Icon = careerIcon(c.icon);
-              const checked = c.id === activeId;
-              return (
-                <button
-                  key={c.id}
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={checked}
-                  onClick={() => { setOpen(false); onSelect(c); }}
-                  className={`flex min-h-12 w-full items-center gap-3 rounded-xl px-3 py-2 text-left transition-colors focus-visible:outline-offset-0 ${checked ? 'bg-blue-50' : 'hover:bg-slate-50'}`}
-                >
-                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${checked ? 'bg-brand-700 text-white' : 'bg-slate-100 text-slate-600'}`}>
-                    <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className={`block text-sm font-bold leading-snug ${checked ? 'text-brand-800' : 'text-ink'}`}>{c.name}</span>
-                    <span className="block text-xs tabular-nums text-slate-500">Código {c.id}, {c.totalUC} U.C.</span>
-                  </span>
-                  {checked && <Check className="h-4 w-4 shrink-0 text-brand-700" aria-hidden="true" />}
-                </button>
-              );
-            })}
-          </m.div>
-        )}
-      </AnimatePresence>, document.body)}
+      {createPortal(
+        <AnimatePresence>
+          {open && (
+            <m.div
+              ref={menuRef}
+              role="menu"
+              aria-label="Carreras"
+              onKeyDown={onMenuKey}
+              initial={{ opacity: 0, y: -4, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -4, scale: 0.98, transition: { duration: 0.1 } }}
+              transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+              style={{ top: pos.top, left: pos.left, width: pos.width, transformOrigin: 'top center' }}
+              className="fixed z-50 max-h-[min(70vh,28rem)] overflow-y-auto overscroll-contain rounded-2xl bg-white p-1.5 shadow-[0_2px_6px_rgba(15,34,58,0.08),0_18px_40px_-16px_rgba(15,34,58,0.35)] ring-1 ring-slate-200"
+            >
+              <p className="px-3 pb-1 pt-2 text-xs font-bold text-slate-500">Elige tu carrera</p>
+              {careers.map(c => {
+                const Icon = careerIcon(c.icon);
+                const checked = c.id === activeId;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={checked}
+                    onClick={() => {
+                      setOpen(false);
+                      onSelect(c);
+                    }}
+                    className={`flex min-h-12 w-full items-center gap-3 rounded-xl px-3 py-2 text-left transition-colors focus-visible:outline-offset-0 ${checked ? 'bg-blue-50' : 'hover:bg-slate-50'}`}
+                  >
+                    <span
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${checked ? 'bg-brand-700 text-white' : 'bg-slate-100 text-slate-600'}`}
+                    >
+                      <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className={`block text-sm font-bold leading-snug ${checked ? 'text-brand-800' : 'text-ink'}`}>{c.name}</span>
+                      <span className="block text-xs tabular-nums text-slate-500">
+                        Código {c.id}, {c.totalUC} U.C.
+                      </span>
+                    </span>
+                    {checked && <Check className="h-4 w-4 shrink-0 text-brand-700" aria-hidden="true" />}
+                  </button>
+                );
+              })}
+            </m.div>
+          )}
+        </AnimatePresence>,
+        document.body,
+      )}
     </>
   );
 }

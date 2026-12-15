@@ -78,8 +78,7 @@ async function readVisitor(request: Request, key: CryptoKey): Promise<Visitor> {
 async function findIdentity(visitor: Visitor, env: Env): Promise<Identity | null> {
   const own = await env.DB.prepare(`SELECT nick, seq FROM identities WHERE id = ?`).bind(visitor.session).first<Identity>();
   if (own) return own;
-  return env.DB
-    .prepare(`SELECT nick, seq FROM identities WHERE device = ? AND created_at > ? ORDER BY created_at DESC LIMIT 1`)
+  return env.DB.prepare(`SELECT nick, seq FROM identities WHERE device = ? AND created_at > ? ORDER BY created_at DESC LIMIT 1`)
     .bind(visitor.device, Date.now() - LIMITS.identityMemory.window)
     .first<Identity>();
 }
@@ -87,13 +86,18 @@ async function findIdentity(visitor: Visitor, env: Env): Promise<Identity | null
 // Guarda el nombre de quien comenta por primera vez. El contador garantiza que nadie repita número,
 // aunque dos personas elijan el mismo nombre a la vez.
 async function saveIdentity(visitor: Visitor, nick: string, known: Identity | null, env: Env): Promise<Identity> {
-  const seq = known?.seq ?? (await env.DB
-    .prepare(`INSERT INTO nick_counters (nick, last) VALUES (?, 1)
-              ON CONFLICT (nick) DO UPDATE SET last = last + 1 RETURNING last`)
-    .bind(nick)
-    .first<{ last: number }>())?.last ?? 1;
-  await env.DB
-    .prepare(`INSERT OR IGNORE INTO identities (id, device, ip_hash, nick, tag, seq, created_at) VALUES (?, ?, ?, ?, '', ?, ?)`)
+  const seq =
+    known?.seq ??
+    (
+      await env.DB.prepare(
+        `INSERT INTO nick_counters (nick, last) VALUES (?, 1)
+              ON CONFLICT (nick) DO UPDATE SET last = last + 1 RETURNING last`,
+      )
+        .bind(nick)
+        .first<{ last: number }>()
+    )?.last ??
+    1;
+  await env.DB.prepare(`INSERT OR IGNORE INTO identities (id, device, ip_hash, nick, tag, seq, created_at) VALUES (?, ?, ?, ?, '', ?, ?)`)
     .bind(visitor.session, visitor.device, visitor.ipHash, nick, seq, Date.now())
     .run();
   const saved = await env.DB.prepare(`SELECT nick, seq FROM identities WHERE id = ?`).bind(visitor.session).first<Identity>();
@@ -116,23 +120,31 @@ async function solveCaptcha(request: Request, visitor: Visitor, key: CryptoKey, 
   if (typeof token !== 'string' || typeof answer !== 'string' || !answer.trim()) return retry('Completa el captcha.');
 
   const now = Date.now();
-  const failures = await countSince(env, `SELECT COUNT(*) AS n FROM captcha_used WHERE visitor = ? AND ok = 0 AND expires_at > ?`, visitor.device, now);
+  const failures = await countSince(
+    env,
+    `SELECT COUNT(*) AS n FROM captcha_used WHERE visitor = ? AND ok = 0 AND expires_at > ?`,
+    visitor.device,
+    now,
+  );
   if (failures >= LIMITS.captchaFailures.max) return retry('Demasiados intentos. Espera unos minutos.', 429);
-  const ipFailures = await countSince(env, `SELECT COUNT(*) AS n FROM captcha_used WHERE visitor = ? AND ok = 0 AND expires_at > ?`, `ip:${visitor.ipHash}`, now);
+  const ipFailures = await countSince(
+    env,
+    `SELECT COUNT(*) AS n FROM captcha_used WHERE visitor = ? AND ok = 0 AND expires_at > ?`,
+    `ip:${visitor.ipHash}`,
+    now,
+  );
   if (ipFailures >= LIMITS.captchaFailuresIp.max) return retry('Demasiados intentos desde esta red. Espera unos minutos.', 429);
 
   const read = await readToken(key, 'comentario', token, answer);
   if (!read || !read.expiresAt) return retry('El captcha no es válido. Prueba con otro.');
   if (now > read.expiresAt) return retry('El captcha venció. Prueba con otro.');
 
-  const used = await env.DB
-    .prepare(`INSERT OR IGNORE INTO captcha_used (nonce, visitor, ok, expires_at) VALUES (?, ?, ?, ?)`)
+  const used = await env.DB.prepare(`INSERT OR IGNORE INTO captcha_used (nonce, visitor, ok, expires_at) VALUES (?, ?, ?, ?)`)
     .bind(read.nonce, visitor.device, read.correct ? 1 : 0, read.expiresAt)
     .run();
   if (used.meta.changes === 0) return retry('Ese captcha ya se usó. Prueba con otro.');
   if (!read.correct) {
-    await env.DB
-      .prepare(`INSERT OR IGNORE INTO captcha_used (nonce, visitor, ok, expires_at) VALUES (?, ?, 0, ?)`)
+    await env.DB.prepare(`INSERT OR IGNORE INTO captcha_used (nonce, visitor, ok, expires_at) VALUES (?, ?, 0, ?)`)
       .bind(`${read.nonce}:ip`, `ip:${visitor.ipHash}`, read.expiresAt)
       .run();
     return retry('Incorrecto. Prueba con este otro.');
@@ -148,8 +160,7 @@ async function usePass(pass: unknown, visitor: Visitor, key: CryptoKey, env: Env
   const read = await readPass(key, pass);
   if (!read || !read.expiresAt) return retry('Resuelve el captcha para publicar.');
   if (Date.now() > read.expiresAt) return retry('El captcha venció. Resuelve otro.');
-  const used = await env.DB
-    .prepare(`INSERT OR IGNORE INTO captcha_used (nonce, visitor, ok, expires_at) VALUES (?, ?, 1, ?)`)
+  const used = await env.DB.prepare(`INSERT OR IGNORE INTO captcha_used (nonce, visitor, ok, expires_at) VALUES (?, ?, 1, ?)`)
     .bind(read.nonce, visitor.device, read.expiresAt)
     .run();
   return used.meta.changes === 0 ? retry('Ese captcha ya se usó. Resuelve otro.') : null;
@@ -160,11 +171,12 @@ const editMsLeft = (createdAt: number) => Math.max(0, createdAt + EDIT_WINDOW_MS
 async function listComments(url: URL, visitor: Visitor, settings: Settings, env: Env): Promise<CommentsPage> {
   const cursor = Number(url.searchParams.get('cursor')) || Number.MAX_SAFE_INTEGER;
   // Un comentario retirado sigue en la lista solo si tiene respuestas visibles.
-  const { results: top } = await env.DB
-    .prepare(`SELECT ${COLUMNS} FROM comments c
+  const { results: top } = await env.DB.prepare(
+    `SELECT ${COLUMNS} FROM comments c
               WHERE c.parent_id IS NULL AND c.created_at < ?
                 AND (c.status = 'visible' OR EXISTS (SELECT 1 FROM comments r WHERE r.parent_id = c.id AND r.status = 'visible'))
-              ORDER BY c.created_at DESC LIMIT ?`)
+              ORDER BY c.created_at DESC LIMIT ?`,
+  )
     .bind(cursor, PAGE_SIZE + 1)
     .all<CommentRow>();
 
@@ -173,18 +185,30 @@ async function listComments(url: URL, visitor: Visitor, settings: Settings, env:
   const pageIds = page.map(c => c.id);
   const marks = pageIds.map(() => '?').join(',');
 
-  const replies = pageIds.length === 0 ? [] : (await env.DB
-    .prepare(`SELECT ${COLUMNS} FROM comments WHERE status = 'visible' AND parent_id IN (${marks}) ORDER BY created_at ASC`)
-    .bind(...pageIds)
-    .all<CommentRow>()).results;
+  const replies =
+    pageIds.length === 0
+      ? []
+      : (
+          await env.DB.prepare(
+            `SELECT ${COLUMNS} FROM comments WHERE status = 'visible' AND parent_id IN (${marks}) ORDER BY created_at ASC`,
+          )
+            .bind(...pageIds)
+            .all<CommentRow>()
+        ).results;
 
   const allIds = [...pageIds, ...replies.map(r => r.id)];
   const allMarks = allIds.map(() => '?').join(',');
-  const reactions = allIds.length === 0 ? [] : (await env.DB
-    .prepare(`SELECT comment_id, emoji, COUNT(*) AS n, MAX(visitor = ?) AS own FROM reactions
-              WHERE comment_id IN (${allMarks}) GROUP BY comment_id, emoji`)
-    .bind(visitor.session, ...allIds)
-    .all<{ comment_id: string; emoji: string; n: number; own: number }>()).results;
+  const reactions =
+    allIds.length === 0
+      ? []
+      : (
+          await env.DB.prepare(
+            `SELECT comment_id, emoji, COUNT(*) AS n, MAX(visitor = ?) AS own FROM reactions
+              WHERE comment_id IN (${allMarks}) GROUP BY comment_id, emoji`,
+          )
+            .bind(visitor.session, ...allIds)
+            .all<{ comment_id: string; emoji: string; n: number; own: number }>()
+        ).results;
 
   const toDto = (row: CommentRow): CommentDto => {
     const removed = row.status === 'deleted' ? 'user' : row.status === 'hidden' ? 'reports' : null;
@@ -214,7 +238,12 @@ async function listComments(url: URL, visitor: Visitor, settings: Settings, env:
     nextCursor: hasMore ? page[page.length - 1].created_at : null,
     canPost: settings.commentsOpen,
     me: await findIdentity(visitor, env),
-    taken: Object.fromEntries((await env.DB.prepare(`SELECT nick, last FROM nick_counters`).all<{ nick: string; last: number }>()).results.map(n => [n.nick, n.last])),
+    taken: Object.fromEntries(
+      (await env.DB.prepare(`SELECT nick, last FROM nick_counters`).all<{ nick: string; last: number }>()).results.map(n => [
+        n.nick,
+        n.last,
+      ]),
+    ),
   };
 }
 
@@ -241,26 +270,35 @@ async function createComment(request: Request, visitor: Visitor, key: CryptoKey,
 
   const now = Date.now();
   const mine = `SELECT COUNT(*) AS n FROM comments WHERE visitor = ? AND created_at > ?`;
-  if (await countSince(env, mine, visitor.device, now - LIMITS.commentsShort.window) >= LIMITS.commentsShort.max) {
+  if ((await countSince(env, mine, visitor.device, now - LIMITS.commentsShort.window)) >= LIMITS.commentsShort.max) {
     return fail('Vas muy rápido. Espera unos minutos para comentar otra vez.', 429);
   }
-  if (await countSince(env, mine, visitor.device, now - LIMITS.commentsDay.window) >= LIMITS.commentsDay.max) {
+  if ((await countSince(env, mine, visitor.device, now - LIMITS.commentsDay.window)) >= LIMITS.commentsDay.max) {
     return fail('Llegaste al límite de comentarios de hoy.', 429);
   }
-  if (await countSince(env, `SELECT COUNT(*) AS n FROM comments WHERE created_at > ?`, now - LIMITS.commentsGlobal.window) >= LIMITS.commentsGlobal.max) {
+  if (
+    (await countSince(env, `SELECT COUNT(*) AS n FROM comments WHERE created_at > ?`, now - LIMITS.commentsGlobal.window)) >=
+    LIMITS.commentsGlobal.max
+  ) {
     return fail('Hay muchos comentarios en este momento. Intenta en unos minutos.', 429);
   }
 
   const print = fingerprint(body);
-  if (await countSince(env, `SELECT COUNT(*) AS n FROM comments WHERE fingerprint = ? AND status = 'visible' AND created_at > ?`, print, now - DAY) > 0) {
+  if (
+    (await countSince(
+      env,
+      `SELECT COUNT(*) AS n FROM comments WHERE fingerprint = ? AND status = 'visible' AND created_at > ?`,
+      print,
+      now - DAY,
+    )) > 0
+  ) {
     return fail('Ese comentario ya fue publicado.', 409);
   }
 
   let parentId: string | null = null;
   if (data.parentId !== undefined && data.parentId !== null) {
     if (typeof data.parentId !== 'string') return fail('No se encontró el comentario.', 404);
-    const parent = await env.DB
-      .prepare(`SELECT parent_id FROM comments WHERE id = ? AND status = 'visible'`)
+    const parent = await env.DB.prepare(`SELECT parent_id FROM comments WHERE id = ? AND status = 'visible'`)
       .bind(data.parentId)
       .first<{ parent_id: string | null }>();
     if (!parent) return fail('Ese comentario ya no está disponible.', 404);
@@ -274,12 +312,27 @@ async function createComment(request: Request, visitor: Visitor, key: CryptoKey,
 
   const id = crypto.randomUUID();
   const me = await saveIdentity(visitor, nick, identity, env);
-  await env.DB
-    .prepare(`INSERT INTO comments (id, parent_id, nick, tag, seq, body, fingerprint, visitor, owner, ip_hash, created_at) VALUES (?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?)`)
+  await env.DB.prepare(
+    `INSERT INTO comments (id, parent_id, nick, tag, seq, body, fingerprint, visitor, owner, ip_hash, created_at) VALUES (?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?)`,
+  )
     .bind(id, parentId, me.nick, me.seq, body, print, visitor.device, visitor.session, visitor.ipHash, now)
     .run();
 
-  const comment: CommentDto = { id, parentId, nick: me.nick, seq: me.seq, body, createdAt: now, edited: false, removed: null, own: true, editMsLeft: EDIT_WINDOW_MS, reactions: {}, mine: null, replies: [] };
+  const comment: CommentDto = {
+    id,
+    parentId,
+    nick: me.nick,
+    seq: me.seq,
+    body,
+    createdAt: now,
+    edited: false,
+    removed: null,
+    own: true,
+    editMsLeft: EDIT_WINDOW_MS,
+    reactions: {},
+    mine: null,
+    replies: [],
+  };
   return json({ comment, me }, 201);
 }
 
@@ -287,8 +340,7 @@ async function editComment(id: string, request: Request, visitor: Visitor, env: 
   const data = await readJson(request);
   if (typeof data?.body !== 'string') return fail('Escribe tu comentario.');
 
-  const row = await env.DB
-    .prepare(`SELECT owner, status, created_at FROM comments WHERE id = ?`)
+  const row = await env.DB.prepare(`SELECT owner, status, created_at FROM comments WHERE id = ?`)
     .bind(id)
     .first<{ owner: string | null; status: string; created_at: number }>();
   if (!row || row.status !== 'visible') return fail('Ese comentario ya no está disponible.', 404);
@@ -299,8 +351,7 @@ async function editComment(id: string, request: Request, visitor: Visitor, env: 
   const rejection = reviewBody(body);
   if (rejection) return fail(rejection, 422);
 
-  await env.DB
-    .prepare(`UPDATE comments SET body = ?, fingerprint = ?, edited_at = ?, edits = edits + 1 WHERE id = ? AND owner = ?`)
+  await env.DB.prepare(`UPDATE comments SET body = ?, fingerprint = ?, edited_at = ?, edits = edits + 1 WHERE id = ? AND owner = ?`)
     .bind(body, fingerprint(body), Date.now(), id, visitor.session)
     .run();
   return json({ body, edited: true });
@@ -308,15 +359,13 @@ async function editComment(id: string, request: Request, visitor: Visitor, env: 
 
 // Al eliminar se borra el texto de verdad. La fila queda para no romper sus respuestas.
 async function deleteComment(id: string, visitor: Visitor, env: Env) {
-  const row = await env.DB
-    .prepare(`SELECT owner, status FROM comments WHERE id = ?`)
+  const row = await env.DB.prepare(`SELECT owner, status FROM comments WHERE id = ?`)
     .bind(id)
     .first<{ owner: string | null; status: string }>();
   if (!row || row.status !== 'visible') return fail('Ese comentario ya no está disponible.', 404);
   if (row.owner !== visitor.session) return fail('Solo puedes eliminar tus propios comentarios.', 403);
 
-  await env.DB
-    .prepare(`UPDATE comments SET status = 'deleted', body = '', fingerprint = id WHERE id = ? AND owner = ?`)
+  await env.DB.prepare(`UPDATE comments SET status = 'deleted', body = '', fingerprint = id WHERE id = ? AND owner = ?`)
     .bind(id, visitor.session)
     .run();
   const replies = await countSince(env, `SELECT COUNT(*) AS n FROM comments WHERE parent_id = ? AND status = 'visible'`, id);
@@ -333,26 +382,34 @@ async function setReaction(id: string, request: Request, visitor: Visitor, env: 
   if (!exists) return fail('Ese comentario ya no está disponible.', 404);
 
   const now = Date.now();
-  if (await countSince(env, `SELECT COUNT(*) AS n FROM reactions WHERE visitor = ? AND created_at > ?`, visitor.session, now - LIMITS.reactions.window) >= LIMITS.reactions.max) {
+  if (
+    (await countSince(
+      env,
+      `SELECT COUNT(*) AS n FROM reactions WHERE visitor = ? AND created_at > ?`,
+      visitor.session,
+      now - LIMITS.reactions.window,
+    )) >= LIMITS.reactions.max
+  ) {
     return fail('Espera un momento antes de reaccionar otra vez.', 429);
   }
 
-  const current = await env.DB
-    .prepare(`SELECT emoji FROM reactions WHERE comment_id = ? AND visitor = ?`)
+  const current = await env.DB.prepare(`SELECT emoji FROM reactions WHERE comment_id = ? AND visitor = ?`)
     .bind(id, visitor.session)
     .first<{ emoji: string }>();
   if (current?.emoji === emoji) {
     await env.DB.prepare(`DELETE FROM reactions WHERE comment_id = ? AND visitor = ?`).bind(id, visitor.session).run();
   } else {
-    await env.DB
-      .prepare(`INSERT INTO reactions (comment_id, visitor, emoji, created_at) VALUES (?, ?, ?, ?)
-                ON CONFLICT (comment_id, visitor) DO UPDATE SET emoji = excluded.emoji, created_at = excluded.created_at`)
+    await env.DB.prepare(
+      `INSERT INTO reactions (comment_id, visitor, emoji, created_at) VALUES (?, ?, ?, ?)
+                ON CONFLICT (comment_id, visitor) DO UPDATE SET emoji = excluded.emoji, created_at = excluded.created_at`,
+    )
       .bind(id, visitor.session, emoji, now)
       .run();
   }
 
-  const { results } = await env.DB
-    .prepare(`SELECT emoji, COUNT(*) AS n, MAX(visitor = ?) AS own FROM reactions WHERE comment_id = ? GROUP BY emoji`)
+  const { results } = await env.DB.prepare(
+    `SELECT emoji, COUNT(*) AS n, MAX(visitor = ?) AS own FROM reactions WHERE comment_id = ? GROUP BY emoji`,
+  )
     .bind(visitor.session, id)
     .all<{ emoji: string; n: number; own: number }>();
   return json({
@@ -364,20 +421,25 @@ async function setReaction(id: string, request: Request, visitor: Visitor, env: 
 // Retiro automático: al llegar al límite, el comentario se oculta solo y queda en el registro.
 // Se cuenta una vez por IP para que una persona con varios navegadores no pueda bajar nada sola.
 async function reportComment(id: string, visitor: Visitor, settings: Settings, env: Env) {
-  const row = await env.DB
-    .prepare(`SELECT owner, status FROM comments WHERE id = ?`)
+  const row = await env.DB.prepare(`SELECT owner, status FROM comments WHERE id = ?`)
     .bind(id)
     .first<{ owner: string | null; status: string }>();
   if (!row || row.status !== 'visible') return json({ ok: true });
   if (row.owner === visitor.session) return fail('No puedes reportar tu propio comentario.', 403);
 
   const now = Date.now();
-  if (await countSince(env, `SELECT COUNT(*) AS n FROM reports WHERE visitor = ? AND created_at > ?`, visitor.ipHash, now - LIMITS.reportsDay.window) >= LIMITS.reportsDay.max) {
+  if (
+    (await countSince(
+      env,
+      `SELECT COUNT(*) AS n FROM reports WHERE visitor = ? AND created_at > ?`,
+      visitor.ipHash,
+      now - LIMITS.reportsDay.window,
+    )) >= LIMITS.reportsDay.max
+  ) {
     return fail('Llegaste al límite de reportes de hoy.', 429);
   }
 
-  await env.DB
-    .prepare(`INSERT OR IGNORE INTO reports (comment_id, visitor, created_at) VALUES (?, ?, ?)`)
+  await env.DB.prepare(`INSERT OR IGNORE INTO reports (comment_id, visitor, created_at) VALUES (?, ?, ?)`)
     .bind(id, visitor.ipHash, now)
     .run();
   const reports = await countSince(env, `SELECT COUNT(*) AS n FROM reports WHERE comment_id = ?`, id);

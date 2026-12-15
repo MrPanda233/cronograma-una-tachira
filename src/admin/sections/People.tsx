@@ -11,7 +11,17 @@ function usage(d: SiteContent, key: ListKey, id: string) {
   return d.careers.flatMap(c => c.semesters.flatMap(s => s.subjects.filter(x => x[field] === id).map(x => `${x.code} (${c.id})`)));
 }
 
-function PersonList({ listKey, title, description, withLink }: { listKey: ListKey; title: string; description: string; withLink?: boolean }) {
+function PersonList({
+  listKey,
+  title,
+  description,
+  withLink,
+}: {
+  listKey: ListKey;
+  title: string;
+  description: string;
+  withLink?: boolean;
+}) {
   const { draft, update } = useDraft();
   const [query, setQuery] = useState('');
   const people = draft[listKey];
@@ -20,7 +30,15 @@ function PersonList({ listKey, title, description, withLink }: { listKey: ListKe
 
   const set = (i: number, recipe: (p: Person) => void) => update(d => recipe(d[listKey][i]));
   const add = () => {
-    update(d => { d[listKey].unshift({ id: slugify('nuevo', d[listKey].map(p => p.id)), name: '' }); });
+    update(d => {
+      d[listKey].unshift({
+        id: slugify(
+          'nuevo',
+          d[listKey].map(p => p.id),
+        ),
+        name: '',
+      });
+    });
     setQuery('');
   };
 
@@ -28,12 +46,23 @@ function PersonList({ listKey, title, description, withLink }: { listKey: ListKe
     <Panel
       title={title}
       description={description}
-      actions={<Button Icon={Plus} onClick={add}>Agregar</Button>}
+      actions={
+        <Button Icon={Plus} onClick={add}>
+          Agregar
+        </Button>
+      }
     >
       {people.length > 6 && (
         <div className="relative mb-3 max-w-sm">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-          <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Buscar por nombre o correo" maxLength={60} aria-label={`Buscar en ${title}`} className={`${inputClass} pl-9`} />
+          <input
+            value={query}
+            onChange={e => setQuery(e.target.value)}
+            placeholder="Buscar por nombre o correo"
+            maxLength={60}
+            aria-label={`Buscar en ${title}`}
+            className={`${inputClass} pl-9`}
+          />
         </div>
       )}
       {people.length === 0 ? (
@@ -50,26 +79,67 @@ function PersonList({ listKey, title, description, withLink }: { listKey: ListKe
                     value={p.name}
                     maxLength={100}
                     placeholder="Prof. Nombre Apellido"
-                    onChange={v => set(i, x => { x.name = v; })}
+                    onChange={v =>
+                      set(i, x => {
+                        x.name = v;
+                      })
+                    }
                     onBlur={() => {
                       // Un asesor nuevo toma su identificador del nombre la primera vez.
                       if (p.id.startsWith('nuevo') && p.name.trim() && used.length === 0) {
-                        update(d => { d[listKey][i].id = slugify(p.name, d[listKey].filter((_, j) => j !== i).map(x => x.id)); });
+                        update(d => {
+                          d[listKey][i].id = slugify(
+                            p.name,
+                            d[listKey].filter((_, j) => j !== i).map(x => x.id),
+                          );
+                        });
                       }
                     }}
                   />
-                  <Text label="Correo" type="email" inputMode="email" value={p.email} maxLength={120} placeholder="Déjalo vacío si no está confirmado" onChange={v => set(i, x => { if (v.trim()) x.email = v.trim(); else delete x.email; })} />
+                  <Text
+                    label="Correo"
+                    type="email"
+                    inputMode="email"
+                    value={p.email}
+                    maxLength={120}
+                    placeholder="Déjalo vacío si no está confirmado"
+                    onChange={v =>
+                      set(i, x => {
+                        if (v.trim()) x.email = v.trim();
+                        else delete x.email;
+                      })
+                    }
+                  />
                   <div className="flex items-center gap-2 sm:pb-0.5">
                     {used.length > 0 ? <Badge tone="blue">{used.length} asig.</Badge> : <Badge>Sin uso</Badge>}
                     <DeleteButton
                       what={p.name || 'este registro'}
                       disabled={used.length > 0}
                       reason={`Está asignado a ${used.join(', ')}. Cámbialo primero en Carreras.`}
-                      onConfirm={() => update(d => { d[listKey].splice(i, 1); })}
+                      onConfirm={() =>
+                        update(d => {
+                          d[listKey].splice(i, 1);
+                        })
+                      }
                     />
                   </div>
                   {withLink && (
-                    <Text label="Sitio web o blog (opcional)" type="url" inputMode="url" className="sm:col-span-2" value={p.link} maxLength={500} placeholder="https://" onChange={v => set(i, x => { if (v.trim()) x.link = v.trim(); else delete x.link; })} hint="Si lo tiene, sale el botón Blog del asesor junto a sus asignaturas." />
+                    <Text
+                      label="Sitio web o blog (opcional)"
+                      type="url"
+                      inputMode="url"
+                      className="sm:col-span-2"
+                      value={p.link}
+                      maxLength={500}
+                      placeholder="https://"
+                      onChange={v =>
+                        set(i, x => {
+                          if (v.trim()) x.link = v.trim();
+                          else delete x.link;
+                        })
+                      }
+                      hint="Si lo tiene, sale el botón Blog del asesor junto a sus asignaturas."
+                    />
                   )}
                 </div>
                 {used.length > 0 && <p className="mt-1.5 text-xs text-slate-500">Asignaturas: {used.join(', ')}</p>}
@@ -86,9 +156,17 @@ function PersonList({ listKey, title, description, withLink }: { listKey: ListKe
 export default function People() {
   return (
     <>
-      <SectionTitle title="Asesores" description="Un correo vacío se muestra como Correo por confirmar. Para cambiar quién da una asignatura, ve a Carreras." />
+      <SectionTitle
+        title="Asesores"
+        description="Un correo vacío se muestra como Correo por confirmar. Para cambiar quién da una asignatura, ve a Carreras."
+      />
       <div className="space-y-5">
-        <PersonList listKey="advisors" title="Asesores del Centro Local" description="Salen en el directorio, en cada asignatura y en el armador de correo." withLink />
+        <PersonList
+          listKey="advisors"
+          title="Asesores del Centro Local"
+          description="Salen en el directorio, en cada asignatura y en el armador de correo."
+          withLink
+        />
         <PersonList listKey="central" title="Correctores de nivel central" description="Corrigen TP y TSP de algunas asignaturas." />
       </div>
     </>

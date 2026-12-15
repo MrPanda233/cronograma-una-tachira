@@ -33,7 +33,15 @@ const TONE: Record<Tone, string> = {
   ghost: 'text-slate-700 hover:bg-slate-100 disabled:text-slate-400',
 };
 
-export function Button({ tone = 'secondary', Icon, busy, children, className = '', small, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & {
+export function Button({
+  tone = 'secondary',
+  Icon,
+  busy,
+  children,
+  className = '',
+  small,
+  ...rest
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
   tone?: Tone;
   Icon?: LucideIcon;
   busy?: boolean;
@@ -52,7 +60,19 @@ export function Button({ tone = 'secondary', Icon, busy, children, className = '
   );
 }
 
-export function IconButton({ Icon, label, onClick, disabled, tone = 'ghost' }: { Icon: LucideIcon; label: string; onClick: () => void; disabled?: boolean; tone?: 'ghost' | 'danger' }) {
+export function IconButton({
+  Icon,
+  label,
+  onClick,
+  disabled,
+  tone = 'ghost',
+}: {
+  Icon: LucideIcon;
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  tone?: 'ghost' | 'danger';
+}) {
   return (
     <button
       type="button"
@@ -68,18 +88,47 @@ export function IconButton({ Icon, label, onClick, disabled, tone = 'ghost' }: {
 }
 
 // Borrar pide confirmación en el mismo lugar, sin ventana emergente.
-export function DeleteButton({ onConfirm, what, disabled, reason }: { onConfirm: () => void; what: string; disabled?: boolean; reason?: string }) {
+export function DeleteButton({
+  onConfirm,
+  what,
+  disabled,
+  reason,
+}: {
+  onConfirm: () => void;
+  what: string;
+  disabled?: boolean;
+  reason?: string;
+}) {
   const [asking, setAsking] = useState(false);
   if (asking) {
     return (
       <span className="inline-flex flex-wrap items-center gap-1.5 rounded-xl bg-red-50 px-2 py-1 ring-1 ring-inset ring-red-200">
         <span className="text-xs font-bold text-red-900">¿Eliminar {what}?</span>
-        <Button small tone="danger" onClick={() => { setAsking(false); onConfirm(); }}>Sí, eliminar</Button>
-        <Button small tone="ghost" onClick={() => setAsking(false)}>Cancelar</Button>
+        <Button
+          small
+          tone="danger"
+          onClick={() => {
+            setAsking(false);
+            onConfirm();
+          }}
+        >
+          Sí, eliminar
+        </Button>
+        <Button small tone="ghost" onClick={() => setAsking(false)}>
+          Cancelar
+        </Button>
       </span>
     );
   }
-  return <IconButton Icon={Trash2} label={disabled && reason ? reason : `Eliminar ${what}`} tone="danger" disabled={disabled} onClick={() => setAsking(true)} />;
+  return (
+    <IconButton
+      Icon={Trash2}
+      label={disabled && reason ? reason : `Eliminar ${what}`}
+      tone="danger"
+      disabled={disabled}
+      onClick={() => setAsking(true)}
+    />
+  );
 }
 
 export function MoveButtons({ index, total, onMove }: { index: number; total: number; onMove: (from: number, to: number) => void }) {
@@ -102,18 +151,42 @@ export function move<T>(list: T[], from: number, to: number) {
 export const inputClass =
   'min-h-11 w-full rounded-xl bg-white px-3 text-sm text-ink ring-1 ring-inset ring-slate-300 transition-shadow placeholder:text-slate-400 hover:ring-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-600 disabled:bg-slate-50 disabled:text-slate-500';
 
-export function Field({ label, hint, children, className = '' }: { label: string; hint?: ReactNode; children: (id: string) => ReactNode; className?: string }) {
+export function Field({
+  label,
+  hint,
+  children,
+  className = '',
+}: {
+  label: string;
+  hint?: ReactNode;
+  children: (id: string) => ReactNode;
+  className?: string;
+}) {
   const id = useId();
   return (
     <div className={className}>
-      <label htmlFor={id} className="mb-1 block text-sm font-bold text-slate-800">{label}</label>
+      <label htmlFor={id} className="mb-1 block text-sm font-bold text-slate-800">
+        {label}
+      </label>
       {children(id)}
       {hint && <p className="mt-1 text-xs leading-relaxed text-slate-500">{hint}</p>}
     </div>
   );
 }
 
-export function Text({ label, value, onChange, hint, placeholder, type = 'text', className, maxLength = 200, onBlur, inputMode, autoComplete = 'off' }: {
+export function Text({
+  label,
+  value,
+  onChange,
+  hint,
+  placeholder,
+  type = 'text',
+  className,
+  maxLength = 200,
+  onBlur,
+  inputMode,
+  autoComplete = 'off',
+}: {
   label: string;
   value: string | undefined;
   onChange: (value: string) => void;
@@ -147,7 +220,16 @@ export function Text({ label, value, onChange, hint, placeholder, type = 'text',
   );
 }
 
-export function LongText({ label, value, onChange, hint, rows = 3, maxLength = 1200, className, placeholder }: {
+export function LongText({
+  label,
+  value,
+  onChange,
+  hint,
+  rows = 3,
+  maxLength = 1200,
+  className,
+  placeholder,
+}: {
   label: string;
   placeholder?: string;
   value: string | undefined;
@@ -174,7 +256,15 @@ export function LongText({ label, value, onChange, hint, rows = 3, maxLength = 1
   );
 }
 
-export function NumberField({ label, value, onChange, min = 0, max = 999, hint, className }: {
+export function NumberField({
+  label,
+  value,
+  onChange,
+  min = 0,
+  max = 999,
+  hint,
+  className,
+}: {
   label: string;
   value: number;
   onChange: (value: number) => void;
@@ -201,7 +291,15 @@ export function NumberField({ label, value, onChange, min = 0, max = 999, hint, 
   );
 }
 
-export function Select({ label, value, onChange, options, hint, className, placeholder }: {
+export function Select({
+  label,
+  value,
+  onChange,
+  options,
+  hint,
+  className,
+  placeholder,
+}: {
   label: string;
   value: string;
   onChange: (value: string) => void;
@@ -215,7 +313,9 @@ export function Select({ label, value, onChange, options, hint, className, place
   const all = placeholder !== undefined ? [{ value: '', label: placeholder }, ...options] : options;
   return (
     <div className={className}>
-      <span id={`${id}-etiqueta`} className="mb-1 block text-sm font-bold text-slate-800">{label}</span>
+      <span id={`${id}-etiqueta`} className="mb-1 block text-sm font-bold text-slate-800">
+        {label}
+      </span>
       <Dropdown labelledBy={`${id}-etiqueta`} value={value} onChange={onChange} options={all} placeholder={placeholder} />
       {hint && <p className="mt-1 text-xs leading-relaxed text-slate-500">{hint}</p>}
     </div>
@@ -227,14 +327,22 @@ export function Select({ label, value, onChange, options, hint, className, place
    compartido con el sitio), botones de opción (Segmented) y colores (ColorPicker).
    Cambiar el estilo en este bloque lo cambia en todo el panel. */
 
-const SEGMENT_BASE = 'inline-flex min-h-11 items-center gap-2 rounded-xl px-3.5 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2';
+const SEGMENT_BASE =
+  'inline-flex min-h-11 items-center gap-2 rounded-xl px-3.5 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2';
 const SEGMENT_ON = 'bg-brand-700 text-white shadow-sm';
 const SEGMENT_OFF = 'bg-white text-slate-700 ring-1 ring-inset ring-slate-200 hover:text-brand-800 hover:ring-blue-300';
 
 export type SegmentOption<T extends string | number> = { id: T; label: ReactNode; count?: ReactNode; Icon?: LucideIcon };
 
 // Botones de opción: elegir carrera, filtrar una lista, etc. `tabs` cuando cambia lo que se edita debajo.
-export function Segmented<T extends string | number>({ label, value, options, onChange, tabs = false, className = '' }: {
+export function Segmented<T extends string | number>({
+  label,
+  value,
+  options,
+  onChange,
+  tabs = false,
+  className = '',
+}: {
   label: string;
   value: T;
   options: SegmentOption<NoInfer<T>>[];
@@ -256,7 +364,9 @@ export function Segmented<T extends string | number>({ label, value, options, on
           >
             {o.Icon && <o.Icon className="h-4 w-4 shrink-0" aria-hidden="true" />}
             <span className="truncate">{o.label}</span>
-            {o.count !== undefined && o.count !== '' && <span className={`tabular-nums ${on ? 'text-blue-100' : 'text-slate-500'}`}>{o.count}</span>}
+            {o.count !== undefined && o.count !== '' && (
+              <span className={`tabular-nums ${on ? 'text-blue-100' : 'text-slate-500'}`}>{o.count}</span>
+            )}
           </button>
         );
       })}
@@ -265,7 +375,14 @@ export function Segmented<T extends string | number>({ label, value, options, on
 }
 
 // Color de una etiqueta: muestras para tocar y una vista previa con el texto real (por ejemplo, el código).
-export function ColorPicker({ label, value, onChange, preview, hint, className = '' }: {
+export function ColorPicker({
+  label,
+  value,
+  onChange,
+  preview,
+  hint,
+  className = '',
+}: {
   label: string;
   value: ColorName | undefined;
   onChange: (value: ColorName) => void;
@@ -278,7 +395,11 @@ export function ColorPicker({ label, value, onChange, preview, hint, className =
     <fieldset className={className}>
       <legend className="mb-1 flex items-center gap-2 text-sm font-bold text-slate-800">
         {label}
-        <span className={`inline-flex min-w-11 justify-center rounded-md px-2 py-0.5 text-xs font-bold tabular-nums ring-1 ring-inset ${COLOR_CLASSES[current].tag}`}>{preview || '¿?'}</span>
+        <span
+          className={`inline-flex min-w-11 justify-center rounded-md px-2 py-0.5 text-xs font-bold tabular-nums ring-1 ring-inset ${COLOR_CLASSES[current].tag}`}
+        >
+          {preview || '¿?'}
+        </span>
         <span className="text-xs font-normal text-slate-500">{COLOR_CLASSES[current].label}</span>
       </legend>
       <div className="flex flex-wrap gap-0.5">
@@ -294,7 +415,9 @@ export function ColorPicker({ label, value, onChange, preview, hint, className =
               title={COLOR_CLASSES[c].label}
               className="group flex h-11 w-11 items-center justify-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
             >
-              <span className={`flex h-7 w-7 items-center justify-center rounded-full transition-transform group-hover:scale-110 ${COLOR_CLASSES[c].swatch} ${on ? 'ring-2 ring-ink ring-offset-2' : ''}`}>
+              <span
+                className={`flex h-7 w-7 items-center justify-center rounded-full transition-transform group-hover:scale-110 ${COLOR_CLASSES[c].swatch} ${on ? 'ring-2 ring-ink ring-offset-2' : ''}`}
+              >
                 {on && <CheckIcon className="h-4 w-4 text-white" aria-hidden="true" />}
               </span>
             </button>
@@ -306,10 +429,28 @@ export function ColorPicker({ label, value, onChange, preview, hint, className =
   );
 }
 
-export function Check({ label, checked, onChange, hint, disabled }: { label: string; checked: boolean; onChange: (value: boolean) => void; hint?: string; disabled?: boolean }) {
+export function Check({
+  label,
+  checked,
+  onChange,
+  hint,
+  disabled,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (value: boolean) => void;
+  hint?: string;
+  disabled?: boolean;
+}) {
   return (
     <label className={`flex min-h-11 items-start gap-3 rounded-xl py-2 ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}>
-      <input type="checkbox" checked={checked} disabled={disabled} onChange={e => onChange(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-brand-700" />
+      <input
+        type="checkbox"
+        checked={checked}
+        disabled={disabled}
+        onChange={e => onChange(e.target.checked)}
+        className="mt-0.5 h-5 w-5 shrink-0 accent-brand-700"
+      />
       <span>
         <span className="block text-sm font-bold text-slate-800">{label}</span>
         {hint && <span className="block text-xs text-slate-500">{hint}</span>}
@@ -320,7 +461,13 @@ export function Check({ label, checked, onChange, hint, disabled }: { label: str
 
 /* ---------- Estructura ---------- */
 
-export function Panel({ title, description, actions, children, className = '' }: {
+export function Panel({
+  title,
+  description,
+  actions,
+  children,
+  className = '',
+}: {
   title?: string;
   description?: ReactNode;
   actions?: ReactNode;
@@ -372,18 +519,22 @@ export function Badge({ children, tone = 'slate' }: { children: ReactNode; tone?
     red: 'bg-red-50 text-red-800 ring-1 ring-inset ring-red-200',
     green: 'bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-200',
   }[tone];
-  return <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-bold ${cls}`}>{children}</span>;
+  return (
+    <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-bold ${cls}`}>{children}</span>
+  );
 }
 
 // Convierte un nombre en un identificador simple: "Prof. María Ruiz" -> "maria-ruiz".
 export function slugify(text: string, taken: string[] = []) {
-  const base = text
-    .normalize('NFD').replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/^(prof|profa|ing|lic|dr|dra|msc|mgs)\.?\s+/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 30) || 'nuevo';
+  const base =
+    text
+      .normalize('NFD')
+      .replace(/[̀-ͯ]/g, '')
+      .toLowerCase()
+      .replace(/^(prof|profa|ing|lic|dr|dra|msc|mgs)\.?\s+/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 30) || 'nuevo';
   let id = base;
   for (let n = 2; taken.includes(id); n++) id = `${base}-${n}`;
   return id;
