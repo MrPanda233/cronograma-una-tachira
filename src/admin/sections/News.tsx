@@ -11,7 +11,7 @@ import {
   type NewsPage,
   type NewsPost,
 } from '../../../shared/news';
-import { NewsBubble, type BubblePhoto } from '../../components/News';
+import { NEWS_CHANNEL, NewsBubble, type BubblePhoto } from '../../components/News';
 import { ApiError, api, dateTime } from '../api';
 import { uploadPhoto } from '../photos';
 import { Button, Check, DeleteButton, Empty, LongText, Panel, SectionTitle, inputClass, useDraft } from '../ui';
@@ -425,6 +425,18 @@ export default function News({ onError }: { onError: (err: unknown) => void }) {
   }, [onError]);
   useEffect(load, [load]);
 
+  // Después de publicar, editar, fijar o borrar: recarga la lista y avisa al sitio abierto en otras pestañas.
+  const changed = useCallback(() => {
+    load();
+    try {
+      const channel = new BroadcastChannel(NEWS_CHANNEL);
+      channel.postMessage('cambio');
+      channel.close();
+    } catch {
+      // Sin BroadcastChannel, el sitio se entera en su próxima revisión (20 s).
+    }
+  }, [load]);
+
   const more = async () => {
     if (!page?.nextCursor) return;
     setLoadingMore(true);
@@ -447,7 +459,7 @@ export default function News({ onError }: { onError: (err: unknown) => void }) {
         description="Como un canal de WhatsApp: tú publicas texto y fotos, y los estudiantes leen. Todo se aplica al momento."
       />
       <div className="space-y-5">
-        <Composer pinnedCount={pinnedCount} onPublished={load} onError={onError} />
+        <Composer pinnedCount={pinnedCount} onPublished={changed} onError={onError} />
         <Panel
           title="Avisos publicados"
           description={page ? `${all.length}${page.nextCursor ? '+' : ''} en total, ${pinnedCount} fijados.` : undefined}
@@ -467,7 +479,7 @@ export default function News({ onError }: { onError: (err: unknown) => void }) {
                   key={`${post.id}-${post.editedAt ?? 0}-${post.pinned}-${post.images.map(i => i.id).join('.')}`}
                   post={post}
                   pinnedCount={pinnedCount}
-                  onChanged={load}
+                  onChanged={changed}
                   onError={onError}
                 />
               ))}

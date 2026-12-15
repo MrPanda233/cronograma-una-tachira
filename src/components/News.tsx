@@ -260,6 +260,16 @@ const readSeen = () => {
 };
 
 // Se carga al abrir el sitio para poder mostrar cuántos avisos nuevos hay en la pestaña.
+const SYNC_EVERY = 20_000;
+// Canal entre pestañas del mismo navegador: el panel lo usa para avisar que cambió algo.
+export const NEWS_CHANNEL = 'cronograma-novedades';
+
+async function getNews(cursor?: number): Promise<NewsPage> {
+  const res = await fetch(`/api/news${cursor ? `?antes=${cursor}` : ''}`, { headers: { accept: 'application/json' }, cache: 'no-store' });
+  if (!res.ok) throw new Error(String(res.status));
+  return (await res.json()) as NewsPage;
+}
+
 export function useNews(): NewsState {
   const [page, setPage] = useState<NewsPage | null>(null);
   const [error, setError] = useState(false);
@@ -271,9 +281,7 @@ export function useNews(): NewsState {
     setLoading(true);
     setError(false);
     try {
-      const res = await fetch(`/api/news${cursor ? `?antes=${cursor}` : ''}`, { headers: { accept: 'application/json' } });
-      if (!res.ok) throw new Error(String(res.status));
-      const data = (await res.json()) as NewsPage;
+      const data = await getNews(cursor);
       setPage(prev => (cursor && prev ? { ...data, pinned: prev.pinned, posts: [...prev.posts, ...data.posts] } : data));
     } catch {
       setError(true);
@@ -282,20 +290,56 @@ export function useNews(): NewsState {
     }
   }, []);
 
+  // Actualización silenciosa: trae la primera página y conserva las más viejas que ya se habían cargado.
+  // Así se ven al momento los avisos nuevos, los editados, los fijados y los borrados, sin recargar.
+  const lastSync = useRef(0);
+  const sync = useCallback(async () => {
+    lastSync.current = Date.now();
+    try {
+      const first = await getNews();
+      setError(false);
+      setPage(prev => {
+        if (!prev) return first;
+        const oldest = first.posts[first.posts.length - 1]?.createdAt ?? 0;
+        const fresh = new Set([...first.pinned, ...first.posts].map(p => p.id));
+        const older = first.nextCursor ? prev.posts.filter(p => !fresh.has(p.id) && p.createdAt < oldest) : [];
+        return { ...first, posts: [...first.posts, ...older], nextCursor: older.length > 0 ? prev.nextCursor : first.nextCursor };
+      });
+    } catch {
+      // Sin conexión: se intenta de nuevo en la próxima vuelta.
+    }
+  }, []);
+
   useEffect(() => {
     void fetchPage();
+    lastSync.current = Date.now();
   }, [fetchPage]);
 
-  // Al volver a la pestaña del navegador después de un rato, busca avisos nuevos.
+  // Mientras la página está a la vista, revisa cada 20 segundos; al volver a la pestaña, revisa en seguida.
+  // Si el panel está abierto en este mismo navegador, avisa al instante de cada cambio.
   useEffect(() => {
-    let hiddenAt = 0;
+    const timer = setInterval(() => {
+      if (!document.hidden) void sync();
+    }, SYNC_EVERY);
     const onVisibility = () => {
-      if (document.hidden) hiddenAt = Date.now();
-      else if (hiddenAt && Date.now() - hiddenAt > 5 * 60_000) void fetchPage();
+      if (!document.hidden && Date.now() - lastSync.current > 3000) void sync();
     };
     document.addEventListener('visibilitychange', onVisibility);
-    return () => document.removeEventListener('visibilitychange', onVisibility);
-  }, [fetchPage]);
+    window.addEventListener('focus', onVisibility);
+    let channel: BroadcastChannel | null = null;
+    try {
+      channel = new BroadcastChannel(NEWS_CHANNEL);
+      channel.onmessage = () => void sync();
+    } catch {
+      // Navegadores viejos: queda la revisión periódica.
+    }
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('focus', onVisibility);
+      channel?.close();
+    };
+  }, [sync]);
 
   const all = page ? [...page.pinned, ...page.posts] : [];
   const unread = all.filter(p => p.id > seen).length;
