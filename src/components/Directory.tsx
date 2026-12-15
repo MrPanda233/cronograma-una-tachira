@@ -1,9 +1,10 @@
 // Directorio de asesores. Pensado para muchas carreras y asignaturas: buscador, selector de carrera
 // y de semestre, y una lista compacta por semestre.
-import { useId, useMemo, useState, type ReactNode } from 'react';
-import { Building2, ChevronDown, Globe, Search, Users, X } from 'lucide-react';
+import { useId, useMemo, useState } from 'react';
+import { Building2, Globe, Search, Users, X } from 'lucide-react';
 import type { Career, SemesterGroup, Subject } from '../../shared/content';
 import { useContent } from '../content/ContentContext';
+import { Dropdown, type DropdownOption } from './Dropdown';
 import { CopyButton, EmailLink, SectionHeading, SubjectTag } from './ui';
 
 const ALL = 'todos';
@@ -11,22 +12,12 @@ const ALL = 'todos';
 // Quita acentos para que "matematica" encuentre "Matemática".
 const fold = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
-function SelectBox({ label, value, onChange, children }: { label: string; value: string; onChange: (v: string) => void; children: ReactNode }) {
+function SelectBox({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: DropdownOption[] }) {
   const id = useId();
   return (
     <div className="min-w-0">
-      <label htmlFor={id} className="mb-1 block text-xs font-bold text-slate-600">{label}</label>
-      <div className="relative">
-        <select
-          id={id}
-          value={value}
-          onChange={e => onChange(e.target.value)}
-          className="min-h-11 w-full appearance-none truncate rounded-xl bg-white py-2 pl-3 pr-9 text-sm font-bold text-ink ring-1 ring-inset ring-slate-200 hover:ring-blue-300 focus:outline-none focus:ring-2 focus:ring-brand-700"
-        >
-          {children}
-        </select>
-        <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" aria-hidden="true" />
-      </div>
+      <span id={id} className="mb-1 block text-xs font-bold text-slate-600">{label}</span>
+      <Dropdown labelledBy={id} value={value} onChange={onChange} options={options} />
     </div>
   );
 }
@@ -145,13 +136,14 @@ export function Directory() {
               setSemesterId(next?.activeSemester ?? ALL);
               setQuery('');
             }}
-          >
-            {careers.map(c => <option key={c.id} value={c.id}>{c.short} ({c.id})</option>)}
-          </SelectBox>
-          <SelectBox label="Semestre" value={semesterId} onChange={v => { setSemesterId(v); setQuery(''); }}>
-            {career.semesters.map(s => <option key={s.id} value={s.id}>{s.label}{s.id === career.activeSemester ? ' (en curso)' : ''}</option>)}
-            <option value={ALL}>Todos los semestres</option>
-          </SelectBox>
+            options={careers.map(c => ({ value: c.id, label: `${c.short} (${c.id})` }))}
+          />
+          <SelectBox
+            label="Semestre"
+            value={semesterId}
+            onChange={v => { setSemesterId(v); setQuery(''); }}
+            options={[...career.semesters.map(s => ({ value: s.id, label: s.label, hint: s.id === career.activeSemester ? 'En curso' : undefined })), { value: ALL, label: 'Todos los semestres' }]}
+          />
         </div>
       </div>
 

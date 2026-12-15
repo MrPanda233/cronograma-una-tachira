@@ -4,7 +4,7 @@ import { ChevronDown, ExternalLink, Pencil, Plus } from 'lucide-react';
 import { CAREER_ICONS, COLOR_NAMES, driveId, planViewUrl, type Career, type SiteContent, type Subject } from '../../../shared/content';
 import { COLOR_CLASSES } from '../../lib/colors';
 import { CAREER_ICON, careerIcon } from '../../lib/icons';
-import { Badge, Button, Check, DeleteButton, Empty, LongText, MoveButtons, NumberField, Panel, SectionTitle, Segmented, Select, Text, move, useDraft } from '../ui';
+import { Badge, Button, Check, DeleteButton, Empty, LongText, MoveButtons, NumberField, Panel, SectionTitle, Segmented, Select, Text, ColorPicker, move, useDraft } from '../ui';
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV'];
 
@@ -82,16 +82,15 @@ function SubjectForm({ careerIndex, semIndex, subIndex }: { careerIndex: number;
           : 'El PDF debe estar compartido como "Cualquier persona con el enlace".'}
       />
       <LongText label="Nota para los estudiantes" className="sm:col-span-6" value={subject.note} onChange={v => set(s => { if (v) s.note = v; else delete s.note; })} rows={2} maxLength={400} hint="Opcional. Sale en un recuadro azul bajo la asignatura." />
-      <Select
+      <ColorPicker
         label="Color de la etiqueta"
-        className="sm:col-span-2"
-        value={draft.colors[subject.code] ?? ''}
-        onChange={v => update(d => { if (v) d.colors[subject.code] = v as keyof typeof COLOR_CLASSES; else delete d.colors[subject.code]; })}
-        placeholder="Gris (predeterminado)"
-        options={COLOR_NAMES.filter(c => c !== 'slate').map(c => ({ value: c, label: COLOR_CLASSES[c].label }))}
-        hint="Es el mismo en todas las carreras."
+        className="sm:col-span-6"
+        value={draft.colors[subject.code]}
+        preview={subject.code}
+        onChange={v => update(d => { if (!subject.code) return; if (v === 'slate') delete d.colors[subject.code]; else d.colors[subject.code] = v; })}
+        hint={subject.code ? 'Sale así en el cronograma, la carrera y el directorio. Es el mismo en todas las carreras.' : 'Primero escribe el código de la asignatura.'}
       />
-      <div className="sm:col-span-4 sm:pt-6">
+      <div className="sm:col-span-6">
         <Check label="Se entrega por enlace compartido" hint="Como en 116: Google Docs en vez de PDF." checked={Boolean(subject.byLink)} onChange={v => set(s => { if (v) s.byLink = true; else delete s.byLink; })} />
       </div>
     </div>

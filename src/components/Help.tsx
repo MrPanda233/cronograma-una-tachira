@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { activeSubjects } from '../../shared/content';
 import { useContent } from '../content/ContentContext';
+import { Dropdown } from './Dropdown';
 import { Chips, CopyButton, EASE_OUT, SectionHeading, useUi } from './ui';
 
 /* ---------- Conceptos: TP, TSP, MR y plan de curso ---------- */
@@ -265,14 +266,10 @@ function EmailBuilder() {
             onChange={id => { setCareerId(id); setCode(activeSubjects(withSubjects.find(c => c.id === id)!)[0].code); }}
           />
           <Field label="Asignatura">
-            <select value={subject.code} onChange={e => setCode(e.target.value)} className={inputClass}>
-              {subjects.map(s => <option key={s.code} value={s.code}>{s.code} {s.name}</option>)}
-            </select>
+            <Dropdown label="Asignatura" value={subject.code} onChange={setCode} options={subjects.map(s => ({ value: s.code, label: `${s.code} ${s.name}` }))} />
           </Field>
           <Field label="Evaluación">
-            <select value={evalValue} onChange={e => setEvalChoice(e.target.value)} className={inputClass}>
-              {evalOptions.map(o => <option key={o} value={o}>{o}</option>)}
-            </select>
+            <Dropdown label="Evaluación" value={evalValue} onChange={setEvalChoice} options={evalOptions.map(o => ({ value: o, label: o }))} />
           </Field>
           <Field label="Tu nombre">
             <input value={name} onChange={e => setName(e.target.value)} autoComplete="off" placeholder="María Pérez" maxLength={80} className={inputClass} />

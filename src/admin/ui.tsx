@@ -1,7 +1,9 @@
 // Piezas del panel: campos, botones, listas ordenables y confirmaciones en línea.
 import { createContext, useContext, useId, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, ChevronDown, Loader2, Trash2, type LucideIcon } from 'lucide-react';
-import type { SiteContent } from '../../shared/content';
+import { ArrowDown, ArrowUp, Check as CheckIcon, ChevronDown, Loader2, Trash2, type LucideIcon } from 'lucide-react';
+import { COLOR_NAMES, type ColorName, type SiteContent } from '../../shared/content';
+import { COLOR_CLASSES } from '../lib/colors';
+import { Dropdown } from '../components/Dropdown';
 
 /* ---------- Borrador compartido por todas las secciones ---------- */
 
@@ -208,30 +210,22 @@ export function Select({ label, value, onChange, options, hint, className, place
   className?: string;
   placeholder?: string;
 }) {
-  const groups = [...new Set(options.map(o => o.group ?? ''))];
-  const render = (list: typeof options) => list.map(o => <option key={o.value} value={o.value}>{o.label}</option>);
+  const id = useId();
+  // Con placeholder se puede volver a "ninguno" (valor vacío), como en un select normal.
+  const all = placeholder !== undefined ? [{ value: '', label: placeholder }, ...options] : options;
   return (
-    <Field label={label} hint={hint} className={className}>
-      {id => (
-        <span className="relative block">
-          <select id={id} value={value} onChange={e => onChange(e.target.value)} className={selectClass}>
-            {placeholder !== undefined && <option value="">{placeholder}</option>}
-            {groups.length > 1 || groups[0]
-              ? groups.map(g => <optgroup key={g} label={g}>{render(options.filter(o => (o.group ?? '') === g))}</optgroup>)
-              : render(options)}
-          </select>
-          <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" aria-hidden="true" />
-        </span>
-      )}
-    </Field>
+    <div className={className}>
+      <span id={`${id}-etiqueta`} className="mb-1 block text-sm font-bold text-slate-800">{label}</span>
+      <Dropdown labelledBy={`${id}-etiqueta`} value={value} onChange={onChange} options={all} placeholder={placeholder} />
+      {hint && <p className="mt-1 text-xs leading-relaxed text-slate-500">{hint}</p>}
+    </div>
   );
 }
 
 /* ---------- Selectores ----------
-   Todos los selectores del panel salen de aquí: listas desplegables (Select, arriba) y botones
-   de opción (Segmented). Cambiar el estilo en este bloque lo cambia en todo el panel. */
-
-export const selectClass = `${inputClass} cursor-pointer appearance-none truncate pr-9 font-bold`;
+   Todos los selectores salen de aquí: listas desplegables (Select, arriba, que usa el Dropdown
+   compartido con el sitio), botones de opción (Segmented) y colores (ColorPicker).
+   Cambiar el estilo en este bloque lo cambia en todo el panel. */
 
 const SEGMENT_BASE = 'inline-flex min-h-11 items-center gap-2 rounded-xl px-3.5 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2';
 const SEGMENT_ON = 'bg-brand-700 text-white shadow-sm';
@@ -267,6 +261,48 @@ export function Segmented<T extends string | number>({ label, value, options, on
         );
       })}
     </div>
+  );
+}
+
+// Color de una etiqueta: muestras para tocar y una vista previa con el texto real (por ejemplo, el código).
+export function ColorPicker({ label, value, onChange, preview, hint, className = '' }: {
+  label: string;
+  value: ColorName | undefined;
+  onChange: (value: ColorName) => void;
+  preview: string;
+  hint?: ReactNode;
+  className?: string;
+}) {
+  const current = value ?? 'slate';
+  return (
+    <fieldset className={className}>
+      <legend className="mb-1 flex items-center gap-2 text-sm font-bold text-slate-800">
+        {label}
+        <span className={`inline-flex min-w-11 justify-center rounded-md px-2 py-0.5 text-xs font-bold tabular-nums ring-1 ring-inset ${COLOR_CLASSES[current].tag}`}>{preview || '¿?'}</span>
+        <span className="text-xs font-normal text-slate-500">{COLOR_CLASSES[current].label}</span>
+      </legend>
+      <div className="flex flex-wrap gap-0.5">
+        {COLOR_NAMES.map(c => {
+          const on = c === current;
+          return (
+            <button
+              key={c}
+              type="button"
+              onClick={() => onChange(c)}
+              aria-pressed={on}
+              aria-label={COLOR_CLASSES[c].label}
+              title={COLOR_CLASSES[c].label}
+              className="group flex h-11 w-11 items-center justify-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+            >
+              <span className={`flex h-7 w-7 items-center justify-center rounded-full transition-transform group-hover:scale-110 ${COLOR_CLASSES[c].swatch} ${on ? 'ring-2 ring-ink ring-offset-2' : ''}`}>
+                {on && <CheckIcon className="h-4 w-4 text-white" aria-hidden="true" />}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {hint && <p className="mt-1 text-xs leading-relaxed text-slate-500">{hint}</p>}
+    </fieldset>
   );
 }
 
