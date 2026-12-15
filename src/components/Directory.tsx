@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { AnimatePresence, m } from 'motion/react';
 import { Globe, Users } from 'lucide-react';
-import { ACTIVE_SEMESTER, CAREERS, DEFAULT_COLOR, SUBJECT_COLOR, type CareerId } from '../data/careers';
-import { ADVISORS, SEDE_EMAIL, type Person } from '../data/people';
+import type { Person } from '../../shared/content';
+import { useContent } from '../content/ContentContext';
+import { SEDE_COLOR } from '../lib/colors';
 import { Chips, CopyButton, EASE_OUT, SectionHeading, useUi } from './ui';
 
-function AdvisorCard({ label, person, subject, border }: { label: string; person: Person; subject: string; border: string }) {
+function AdvisorCard({ label, person, subject, border }: { label: string; person: Pick<Person, 'name' | 'email' | 'link'>; subject: string; border: string }) {
   return (
     <div className={`w-full rounded-xl border-l-4 bg-white p-4 shadow-sm transition-shadow hover:shadow-md ${border}`}>
       <div className="mb-1 text-xs font-bold uppercase tracking-wider text-gray-500">{label}</div>
@@ -32,9 +33,11 @@ function AdvisorCard({ label, person, subject, border }: { label: string; person
 
 export function Directory() {
   const { notify } = useUi();
-  const [careerId, setCareerId] = useState<CareerId>('281');
-  const [semesterId, setSemesterId] = useState(ACTIVE_SEMESTER);
-  const career = CAREERS[careerId];
+  const api = useContent();
+  const { careers, content } = api;
+  const [careerId, setCareerId] = useState(careers[0].id);
+  const career = api.career(careerId) ?? careers[0];
+  const [semesterId, setSemesterId] = useState(career.activeSemester);
   const semester = career.semesters.find(s => s.id === semesterId) ?? career.semesters[0];
 
   return (
@@ -48,15 +51,13 @@ export function Directory() {
         <Chips
           id="directorio-carrera"
           label="Elegir carrera"
-          value={careerId}
-          options={[
-            { id: '281', label: 'TSU HSI (281)' },
-            { id: '280', label: 'Ing. Industrial (280)' },
-          ]}
+          value={career.id}
+          options={careers.map(c => ({ id: c.id, label: `${c.short} (${c.id})` }))}
           onChange={id => {
+            const next = api.career(id)!;
             setCareerId(id);
-            setSemesterId(ACTIVE_SEMESTER);
-            notify('Carrera seleccionada', `${CAREERS[id].short} (${id})`);
+            setSemesterId(next.activeSemester);
+            notify('Carrera seleccionada', `${next.short} (${id})`);
           }}
         />
       </div>
@@ -83,16 +84,16 @@ export function Directory() {
             <AdvisorCard
               key={subject.code}
               label={`Asignatura ${subject.code}`}
-              person={ADVISORS[subject.advisor]}
+              person={api.advisor(subject.advisor) ?? { name: 'Asesor por confirmar' }}
               subject={subject.name}
-              border={(SUBJECT_COLOR[subject.code] ?? DEFAULT_COLOR).border}
+              border={api.color(subject.code).border}
             />
           ))}
           <AdvisorCard
             label="Contacto institucional"
-            person={{ name: 'Jefatura de Unidad Académica', email: SEDE_EMAIL }}
-            subject="Centro Local Táchira"
-            border={SUBJECT_COLOR.sede.border}
+            person={{ name: content.site.sedeName.split(',')[0], email: content.site.sedeEmail }}
+            subject={content.site.sedeName.split(',').slice(1).join(',').trim() || 'Sede'}
+            border={SEDE_COLOR.border}
           />
         </m.div>
       </AnimatePresence>

@@ -1,0 +1,481 @@
+// Contenido editable del sitio. Lo comparten la web, el panel de administración y el servidor.
+// El servidor valida cada cambio con `validateContent` antes de guardarlo: nada llega a la página sin pasar por aquí.
+
+export type EvalKind = 'TP' | 'TSP' | 'OBJ';
+export const EVAL_KINDS: readonly EvalKind[] = ['TP', 'TSP', 'OBJ'];
+export const EVAL_KIND_LABEL: Record<EvalKind, string> = {
+  TP: 'Trabajo práctico (TP)',
+  TSP: 'Trabajo sustitutivo de prueba (TSP)',
+  OBJ: 'Objetivo (entrega por objetivo)',
+};
+
+// Colores de etiqueta disponibles. Las clases reales están en src/lib/colors.ts.
+export const COLOR_NAMES = ['slate', 'blue', 'emerald', 'teal', 'orange', 'purple', 'rose', 'indigo', 'amber', 'cyan', 'lime', 'pink'] as const;
+export type ColorName = (typeof COLOR_NAMES)[number];
+
+export const CAREER_ICONS = ['hardhat', 'wrench', 'graduation', 'flask', 'calculator', 'laptop', 'briefcase', 'book', 'building', 'heart', 'scale', 'leaf'] as const;
+export type CareerIcon = (typeof CAREER_ICONS)[number];
+
+export const FEATURED_ICONS = ['laptop', 'book', 'globe', 'file', 'calendar', 'video'] as const;
+export type FeaturedIcon = (typeof FEATURED_ICONS)[number];
+
+export interface Person {
+  id: string;
+  name: string;
+  email?: string; // sin correo = pendiente de confirmar
+  link?: string;
+}
+
+export interface Subject {
+  code: string;
+  name: string;
+  uc: number;
+  prereq?: string;
+  advisor: string; // id de un asesor
+  central?: string; // id de un corrector de nivel central
+  plan?: string; // id del PDF en Google Drive
+  note?: string;
+  byLink?: boolean; // se entrega con enlace compartido en vez de PDF
+}
+
+export interface SemesterGroup {
+  id: string;
+  label: string;
+  note?: string;
+  subjects: Subject[];
+}
+
+export interface Career {
+  id: string;
+  name: string;
+  short: string;
+  icon: CareerIcon;
+  totalUC: number;
+  maxUC: number;
+  plansFolder?: string;
+  activeSemester: string;
+  semesters: SemesterGroup[];
+}
+
+export interface Evaluation {
+  id: number;
+  code: string;
+  kind: EvalKind;
+  evalType: string;
+  description: string;
+  date: string; // YYYY-MM-DD. En un TSP es el día en que el SDA lo publica.
+  careers: string[];
+}
+
+export interface LinkItem {
+  title: string;
+  url: string;
+  host: string;
+}
+
+export interface LinkGroup {
+  id: string;
+  title: string;
+  intro?: string;
+  kind: 'doc' | 'whatsapp';
+  items: LinkItem[];
+}
+
+export interface Featured {
+  title: string;
+  detail: string;
+  url: string;
+  icon: FeaturedIcon;
+}
+
+export interface Concept {
+  id: string;
+  short: string;
+  name: string;
+  what: string;
+  example: string;
+  steps: { title: string; detail: string }[];
+}
+
+export interface Faq {
+  q: string;
+  a: string; // admite enlaces con la forma [texto](https://...)
+}
+
+export interface SiteContent {
+  version: number;
+  updatedAt: number;
+  lapso: { id: string; end: string | null; tspHours: number };
+  site: {
+    title: string;
+    tagline: string;
+    attention: string;
+    disclaimer: string;
+    sedeName: string;
+    sedeEmail: string;
+    footer: string;
+  };
+  colors: Record<string, ColorName>;
+  careers: Career[];
+  advisors: Person[];
+  central: Person[];
+  evaluations: Evaluation[];
+  featured: Featured[];
+  linkGroups: LinkGroup[];
+  concepts: Concept[];
+  faq: Faq[];
+  mistakes: string[];
+}
+
+/* ---------------- Ayudas que usan la web y el panel ---------------- */
+
+export const planDownloadUrl = (id: string) => `https://drive.google.com/uc?export=download&id=${id}`;
+export const planViewUrl = (id: string) => `https://drive.google.com/file/d/${id}/view`;
+
+// Acepta el id o un enlace completo de Drive y devuelve solo el id.
+export const driveId = (value: string) => {
+  const text = value.trim();
+  const match = /\/d\/([A-Za-z0-9_-]{10,})/.exec(text) ?? /[?&]id=([A-Za-z0-9_-]{10,})/.exec(text);
+  return match ? match[1] : text;
+};
+
+// Semana ISO del año, como la usa la UNA ("Sem. 40").
+export const isoWeek = (date: string) => {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7));
+  const yearStart = Date.UTC(d.getUTCFullYear(), 0, 1);
+  return Math.ceil(((d.getTime() - yearStart) / 86400000 + 1) / 7);
+};
+
+export const activeSubjects = (career: Career) =>
+  career.semesters.find(s => s.id === career.activeSemester)?.subjects ?? [];
+
+// Busca la asignatura de una evaluación: primero en el semestre en curso de sus carreras.
+export function findSubject(content: SiteContent, code: string, careerIds?: string[]): Subject | undefined {
+  const careers = careerIds?.length ? content.careers.filter(c => careerIds.includes(c.id)) : content.careers;
+  for (const c of careers) {
+    const found = activeSubjects(c).find(s => s.code === code);
+    if (found) return found;
+  }
+  for (const c of content.careers) {
+    for (const sem of c.semesters) {
+      const found = sem.subjects.find(s => s.code === code);
+      if (found) return found;
+    }
+  }
+  return undefined;
+}
+
+export const findPerson = (list: Person[], id: string | undefined) => (id ? list.find(p => p.id === id) : undefined);
+
+/* ---------------- Validación (servidor) ---------------- */
+
+export class ContentError extends Error {}
+
+const bad = (path: string, message: string): never => {
+  throw new ContentError(`${path}: ${message}`);
+};
+
+// eslint-disable-next-line no-control-regex
+const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F​-‏‪-‮⁦-⁩]/;
+
+function text(value: unknown, path: string, max: number, opts: { optional?: boolean; multiline?: boolean } = {}): string {
+  if (value === undefined || value === null || value === '') {
+    if (opts.optional) return '';
+    return bad(path, 'no puede quedar vacío');
+  }
+  if (typeof value !== 'string') return bad(path, 'debe ser texto');
+  const clean = value.normalize('NFC').replace(/\r\n?/g, '\n').trim();
+  if (!clean && !opts.optional) return bad(path, 'no puede quedar vacío');
+  if (clean.length > max) return bad(path, `máximo ${max} caracteres`);
+  if (CONTROL.test(clean)) return bad(path, 'tiene caracteres no permitidos');
+  if (!opts.multiline && clean.includes('\n')) return bad(path, 'debe ir en una sola línea');
+  if (/<\s*\/?\s*(script|iframe|style|object|embed|svg)/i.test(clean)) return bad(path, 'no se permite código');
+  return clean;
+}
+
+const optText = (value: unknown, path: string, max: number, multiline = false) => {
+  const t = text(value, path, max, { optional: true, multiline });
+  return t || undefined;
+};
+
+function url(value: unknown, path: string, optional = false): string | undefined {
+  const t = text(value, path, 500, { optional });
+  if (!t) return undefined;
+  let parsed: URL;
+  try {
+    parsed = new URL(t);
+  } catch {
+    return bad(path, 'no es un enlace válido');
+  }
+  if (parsed.protocol !== 'https:') bad(path, 'el enlace debe empezar por https://');
+  if (parsed.username || parsed.password) bad(path, 'el enlace no puede llevar usuario ni clave');
+  return parsed.href;
+}
+
+const EMAIL = /^[^\s@<>"'(),;:]+@[^\s@<>"'(),;:]+\.[a-z]{2,}$/i;
+
+function email(value: unknown, path: string, optional = false): string | undefined {
+  const t = text(value, path, 120, { optional });
+  if (!t) return undefined;
+  if (!EMAIL.test(t)) bad(path, 'no es un correo válido');
+  return t.toLowerCase();
+}
+
+function int(value: unknown, path: string, min: number, max: number): number {
+  const n = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
+  if (typeof n !== 'number' || !Number.isInteger(n) || n < min || n > max) return bad(path, `debe ser un número entero entre ${min} y ${max}`);
+  return n;
+}
+
+function pattern(value: unknown, path: string, re: RegExp, hint: string, max = 40): string {
+  const t = text(value, path, max);
+  if (!re.test(t)) bad(path, hint);
+  return t;
+}
+
+function list<T>(value: unknown, path: string, max: number, each: (item: unknown, path: string) => T, min = 0): T[] {
+  if (!Array.isArray(value)) return bad(path, 'debe ser una lista');
+  if (value.length > max) bad(path, `máximo ${max} elementos`);
+  if (value.length < min) bad(path, min === 1 ? 'debe tener al menos un elemento' : `debe tener al menos ${min} elementos`);
+  return value.map((item, i) => each(item, `${path}[${i + 1}]`));
+}
+
+function obj(value: unknown, path: string): Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return bad(path, 'formato no válido');
+  return value as Record<string, unknown>;
+}
+
+function date(value: unknown, path: string, optional = false): string | null {
+  const t = text(value, path, 10, { optional });
+  if (!t) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(t)) return bad(path, 'fecha con forma AAAA-MM-DD');
+  const d = new Date(`${t}T12:00:00Z`);
+  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== t) bad(path, 'esa fecha no existe');
+  return t;
+}
+
+function oneOf<T extends string>(value: unknown, path: string, options: readonly T[]): T {
+  if (typeof value !== 'string' || !(options as readonly string[]).includes(value)) return bad(path, 'opción no válida');
+  return value as T;
+}
+
+function unique<T>(items: T[], key: (item: T) => string, path: string, what: string) {
+  const seen = new Set<string>();
+  for (const item of items) {
+    const k = key(item);
+    if (seen.has(k)) bad(path, `${what} "${k}" está repetido`);
+    seen.add(k);
+  }
+}
+
+const ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
+const ID_HINT = 'usa solo minúsculas, números y guiones';
+const CODE = /^[0-9A-Za-z]{1,8}$/;
+const DRIVE = /^[A-Za-z0-9_-]{10,100}$/;
+
+function person(value: unknown, path: string): Person {
+  const o = obj(value, path);
+  const p: Person = {
+    id: pattern(o.id, `${path} identificador`, ID, ID_HINT),
+    name: text(o.name, `${path} nombre`, 100),
+  };
+  const e = email(o.email, `${path} correo`, true);
+  if (e) p.email = e;
+  const l = url(o.link, `${path} enlace`, true);
+  if (l) p.link = l;
+  return p;
+}
+
+function subject(value: unknown, path: string): Subject {
+  const o = obj(value, path);
+  const s: Subject = {
+    code: pattern(o.code, `${path} código`, CODE, 'el código va sin espacios, por ejemplo 116', 8),
+    name: text(o.name, `${path} nombre`, 120),
+    uc: int(o.uc, `${path} U.C.`, 0, 30),
+    advisor: pattern(o.advisor, `${path} asesor`, ID, 'elige un asesor'),
+  };
+  const prereq = optText(o.prereq, `${path} requisito`, 80);
+  if (prereq) s.prereq = prereq;
+  const central = optText(o.central, `${path} corrector central`, 40);
+  if (central) s.central = central;
+  const plan = optText(o.plan, `${path} plan de curso`, 300);
+  if (plan) {
+    const id = driveId(plan);
+    if (!DRIVE.test(id)) bad(`${path} plan de curso`, 'pega el enlace o el id del PDF en Google Drive');
+    s.plan = id;
+  }
+  const note = optText(o.note, `${path} nota`, 400, true);
+  if (note) s.note = note;
+  if (o.byLink === true) s.byLink = true;
+  return s;
+}
+
+function semester(value: unknown, path: string): SemesterGroup {
+  const o = obj(value, path);
+  const s: SemesterGroup = {
+    id: pattern(o.id, `${path} identificador`, /^[A-Za-z0-9-]{1,12}$/, 'usa letras, números o guiones, por ejemplo I o ELE', 12),
+    label: text(o.label, `${path} nombre`, 60),
+    subjects: list(o.subjects, `${path} asignaturas`, 40, subject),
+  };
+  const note = optText(o.note, `${path} nota`, 400, true);
+  if (note) s.note = note;
+  unique(s.subjects, x => x.code, `${path} asignaturas`, 'El código');
+  return s;
+}
+
+function career(value: unknown, path: string): Career {
+  const o = obj(value, path);
+  const c: Career = {
+    id: pattern(o.id, `${path} código`, /^[0-9A-Za-z-]{1,10}$/, 'el código de carrera va sin espacios, por ejemplo 280', 10),
+    name: text(o.name, `${path} nombre`, 120),
+    short: text(o.short, `${path} nombre corto`, 40),
+    icon: oneOf(o.icon, `${path} icono`, CAREER_ICONS),
+    totalUC: int(o.totalUC, `${path} U.C. totales`, 0, 400),
+    maxUC: int(o.maxUC, `${path} máximo de U.C.`, 0, 60),
+    activeSemester: text(o.activeSemester, `${path} semestre en curso`, 12),
+    semesters: list(o.semesters, `${path} semestres`, 20, semester, 1),
+  };
+  const folder = url(o.plansFolder, `${path} carpeta de planes`, true);
+  if (folder) c.plansFolder = folder;
+  unique(c.semesters, s => s.id, `${path} semestres`, 'El semestre');
+  if (!c.semesters.some(s => s.id === c.activeSemester)) bad(`${path} semestre en curso`, 'elige un semestre que exista');
+  return c;
+}
+
+function evaluation(value: unknown, path: string): Evaluation {
+  const o = obj(value, path);
+  return {
+    id: int(o.id, `${path} número`, 1, 1_000_000),
+    code: pattern(o.code, `${path} asignatura`, CODE, 'elige una asignatura', 8),
+    kind: oneOf(o.kind, `${path} tipo`, EVAL_KINDS),
+    evalType: text(o.evalType, `${path} evaluación`, 30),
+    description: text(o.description, `${path} descripción`, 200),
+    date: date(o.date, `${path} fecha`) as string,
+    careers: list(o.careers, `${path} carreras`, 30, (v, p) => text(v, p, 10), 1),
+  };
+}
+
+function linkItem(value: unknown, path: string): LinkItem {
+  const o = obj(value, path);
+  return {
+    title: text(o.title, `${path} título`, 120),
+    url: url(o.url, `${path} enlace`) as string,
+    host: text(o.host, `${path} fuente`, 80),
+  };
+}
+
+function linkGroup(value: unknown, path: string): LinkGroup {
+  const o = obj(value, path);
+  const g: LinkGroup = {
+    id: pattern(o.id, `${path} identificador`, ID, ID_HINT),
+    title: text(o.title, `${path} título`, 80),
+    kind: oneOf(o.kind, `${path} tipo`, ['doc', 'whatsapp'] as const),
+    items: list(o.items, `${path} enlaces`, 60, linkItem),
+  };
+  const intro = optText(o.intro, `${path} descripción`, 300, true);
+  if (intro) g.intro = intro;
+  return g;
+}
+
+function featured(value: unknown, path: string): Featured {
+  const o = obj(value, path);
+  return {
+    title: text(o.title, `${path} título`, 80),
+    detail: text(o.detail, `${path} detalle`, 120),
+    url: url(o.url, `${path} enlace`) as string,
+    icon: oneOf(o.icon, `${path} icono`, FEATURED_ICONS),
+  };
+}
+
+function concept(value: unknown, path: string): Concept {
+  const o = obj(value, path);
+  return {
+    id: pattern(o.id, `${path} identificador`, ID, ID_HINT),
+    short: text(o.short, `${path} sigla`, 20),
+    name: text(o.name, `${path} nombre`, 80),
+    what: text(o.what, `${path} explicación`, 600, { multiline: true }),
+    example: text(o.example, `${path} ejemplo`, 600, { multiline: true }),
+    steps: list(o.steps, `${path} pasos`, 8, (v, p) => {
+      const s = obj(v, p);
+      return { title: text(s.title, `${p} título`, 60), detail: text(s.detail, `${p} detalle`, 300, { multiline: true }) };
+    }, 1),
+  };
+}
+
+function faq(value: unknown, path: string): Faq {
+  const o = obj(value, path);
+  const a = text(o.a, `${path} respuesta`, 1200, { multiline: true });
+  for (const match of a.matchAll(/\[([^\]]*)\]\(([^)]*)\)/g)) url(match[2], `${path} enlace "${match[1]}"`);
+  return { q: text(o.q, `${path} pregunta`, 160), a };
+}
+
+export function validateContent(value: unknown): SiteContent {
+  const o = obj(value, 'Contenido');
+  const lapso = obj(o.lapso, 'Lapso');
+  const site = obj(o.site, 'Datos generales');
+  const colorsIn = obj(o.colors ?? {}, 'Colores');
+
+  const content: SiteContent = {
+    version: typeof o.version === 'number' ? o.version : 0,
+    updatedAt: typeof o.updatedAt === 'number' ? o.updatedAt : 0,
+    lapso: {
+      id: pattern(lapso.id, 'Lapso', /^\d{4}-\d$/, 'usa la forma 2026-2', 6),
+      end: date(lapso.end, 'Fin del lapso', true),
+      tspHours: int(lapso.tspHours, 'Horas para entregar un TSP', 1, 24 * 30),
+    },
+    site: {
+      title: text(site.title, 'Título', 80),
+      tagline: text(site.tagline, 'Frase de la cabecera', 160),
+      attention: text(site.attention, 'Horario de atención', 120),
+      disclaimer: text(site.disclaimer, 'Aviso de sitio no oficial', 300, { multiline: true }),
+      sedeName: text(site.sedeName, 'Nombre de la sede', 80),
+      sedeEmail: email(site.sedeEmail, 'Correo de la sede') as string,
+      footer: text(site.footer, 'Texto del pie', 200, { multiline: true }),
+    },
+    colors: {},
+    careers: list(o.careers, 'Carreras', 30, career, 1),
+    advisors: list(o.advisors, 'Asesores', 300, person),
+    central: list(o.central, 'Correctores de nivel central', 300, person),
+    evaluations: list(o.evaluations, 'Cronograma', 500, evaluation),
+    featured: list(o.featured, 'Enlaces destacados', 6, featured),
+    linkGroups: list(o.linkGroups, 'Grupos de enlaces', 10, linkGroup),
+    concepts: list(o.concepts, 'Conceptos de ayuda', 8, concept),
+    faq: list(o.faq, 'Preguntas frecuentes', 60, faq),
+    mistakes: list(o.mistakes, 'Errores que debes evitar', 12, (v, p) => text(v, p, 200)),
+  };
+
+  const codes = Object.keys(colorsIn);
+  if (codes.length > 300) bad('Colores', 'demasiados colores');
+  for (const code of codes) {
+    if (!CODE.test(code)) bad('Colores', `código "${code}" no válido`);
+    content.colors[code] = oneOf(colorsIn[code], `Color de ${code}`, COLOR_NAMES);
+  }
+
+  unique(content.careers, c => c.id, 'Carreras', 'La carrera');
+  unique(content.advisors, p => p.id, 'Asesores', 'El asesor');
+  unique(content.central, p => p.id, 'Correctores', 'El corrector');
+  unique(content.evaluations, e => String(e.id), 'Cronograma', 'La evaluación número');
+  unique(content.linkGroups, g => g.id, 'Grupos de enlaces', 'El grupo');
+  unique(content.concepts, c => c.id, 'Conceptos', 'El concepto');
+
+  // Referencias: cada asignatura apunta a un asesor que existe, y cada entrega a una asignatura y carreras que existen.
+  const advisorIds = new Set(content.advisors.map(p => p.id));
+  const centralIds = new Set(content.central.map(p => p.id));
+  for (const c of content.careers) {
+    for (const sem of c.semesters) {
+      for (const s of sem.subjects) {
+        const where = `${c.short}, ${sem.label}, ${s.code}`;
+        if (!advisorIds.has(s.advisor)) bad(where, 'el asesor elegido ya no existe');
+        if (s.central && !centralIds.has(s.central)) bad(where, 'el corrector de nivel central ya no existe');
+      }
+    }
+  }
+  const careerIds = new Set(content.careers.map(c => c.id));
+  for (const e of content.evaluations) {
+    const where = `Cronograma, ${e.code} ${e.evalType}`;
+    for (const id of e.careers) if (!careerIds.has(id)) bad(where, `la carrera ${id} no existe`);
+    if (!findSubject(content, e.code, e.careers)) bad(where, 'esa asignatura no está en ninguna carrera');
+  }
+  return content;
+}

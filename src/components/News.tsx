@@ -1,0 +1,328 @@
+// Pestaña Novedades: avisos del administrador, al estilo de un canal de WhatsApp.
+// Solo el administrador publica; aquí solo se leen.
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { ChevronLeft, ChevronRight, Megaphone, Pin, Play, RefreshCw, X } from 'lucide-react';
+import { newsImageUrl, parseNews, videoLink, type NewsImage, type NewsPage, type NewsPost } from '../../shared/news';
+import { getCaracasDateKey } from '../lib/dates';
+
+const SEEN_KEY = 'novedades-vistas';
+
+const timeFormat = new Intl.DateTimeFormat('es-VE', { timeZone: 'America/Caracas', hour: 'numeric', minute: '2-digit', hour12: true });
+const dayFormat = new Intl.DateTimeFormat('es-VE', { timeZone: 'America/Caracas', weekday: 'long', day: 'numeric', month: 'long' });
+const dayYearFormat = new Intl.DateTimeFormat('es-VE', { timeZone: 'America/Caracas', day: 'numeric', month: 'long', year: 'numeric' });
+
+const dayKey = (ms: number) => getCaracasDateKey(new Date(ms));
+
+function dayLabel(key: string, today: string, ms: number) {
+  if (key === today) return 'Hoy';
+  const yesterday = getCaracasDateKey(new Date(Date.parse(`${today}T12:00:00-04:00`) - 86_400_000));
+  if (key === yesterday) return 'Ayer';
+  const label = key.slice(0, 4) === today.slice(0, 4) ? dayFormat.format(ms) : dayYearFormat.format(ms);
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
+// Texto del aviso: *negrita*, [texto](https://...) y enlaces sueltos. Nunca se interpreta como HTML.
+export function NewsText({ text }: { text: string }) {
+  return (
+    <>
+      {parseNews(text).map((part, i) => {
+        if (part.kind === 'bold') return <strong key={i} className="font-bold text-ink">{part.text}</strong>;
+        if (part.kind === 'link') {
+          return (
+            <a key={i} href={part.href} target="_blank" rel="noopener noreferrer" className="font-bold text-brand-700 underline decoration-brand-700/30 underline-offset-2 [overflow-wrap:anywhere] hover:decoration-brand-700">
+              {part.text}
+            </a>
+          );
+        }
+        return <span key={i}>{part.text}</span>;
+      })}
+    </>
+  );
+}
+
+export interface BubblePhoto {
+  src: string;
+  w: number;
+  h: number;
+  alt: string;
+}
+
+export const photosOf = (images: NewsImage[] = []): BubblePhoto[] =>
+  images.map((img, i) => ({ src: newsImageUrl(img.id), w: img.w, h: img.h, alt: img.alt || `Foto ${i + 1} del aviso` }));
+
+// Vista ampliada de una foto. <dialog> ya maneja Escape y el foco.
+function PhotoViewer({ photos, index, onClose, onMove }: { photos: BubblePhoto[]; index: number; onClose: () => void; onMove: (i: number) => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    if (dialog && !dialog.open) dialog.showModal();
+  }, []);
+  const photo = photos[index];
+  const many = photos.length > 1;
+  const onKey = (e: KeyboardEvent<HTMLDialogElement>) => {
+    if (!many) return;
+    if (e.key === 'ArrowRight') onMove((index + 1) % photos.length);
+    if (e.key === 'ArrowLeft') onMove((index - 1 + photos.length) % photos.length);
+  };
+  return (
+    <dialog
+      ref={ref}
+      onClose={onClose}
+      onKeyDown={onKey}
+      onClick={e => { if (e.target === e.currentTarget) ref.current?.close(); }}
+      aria-label={photo.alt}
+      className="m-0 h-dvh max-h-none w-screen max-w-none bg-transparent p-0 backdrop:bg-slate-950/90"
+    >
+      <div className="pointer-events-none flex h-full w-full items-center justify-center p-3 sm:p-10">
+        <img src={photo.src} alt={photo.alt} width={photo.w} height={photo.h} className="pointer-events-auto max-h-full max-w-full rounded-lg object-contain" />
+      </div>
+      <button type="button" onClick={() => ref.current?.close()} aria-label="Cerrar foto" className="fixed right-3 top-[max(0.75rem,env(safe-area-inset-top))] flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25">
+        <X className="h-5 w-5" aria-hidden="true" />
+      </button>
+      {many && (
+        <>
+          <button type="button" onClick={() => onMove((index - 1 + photos.length) % photos.length)} aria-label="Foto anterior" className="fixed left-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25">
+            <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+          </button>
+          <button type="button" onClick={() => onMove((index + 1) % photos.length)} aria-label="Foto siguiente" className="fixed right-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25">
+            <ChevronRight className="h-5 w-5" aria-hidden="true" />
+          </button>
+          <p className="fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] text-center text-sm font-bold tabular-nums text-white/80">{index + 1} de {photos.length}</p>
+        </>
+      )}
+    </dialog>
+  );
+}
+
+// Cuadrícula como en WhatsApp: 1 foto a lo ancho, 2 lado a lado, 3 con una grande, 4 en 2x2.
+function PhotoGrid({ photos }: { photos: BubblePhoto[] }) {
+  const [open, setOpen] = useState<number | null>(null);
+  if (photos.length === 0) return null;
+  const single = photos.length === 1;
+  return (
+    <>
+      <div className={`grid gap-1 overflow-hidden rounded-xl ${single ? '' : 'grid-cols-2'}`}>
+        {photos.map((photo, i) => (
+          <button
+            key={photo.src}
+            type="button"
+            onClick={() => setOpen(i)}
+            aria-label={`Ver en grande: ${photo.alt}`}
+            className={`group relative block overflow-hidden bg-slate-100 ${photos.length === 3 && i === 0 ? 'row-span-2' : ''}`}
+            style={single ? { aspectRatio: `${photo.w} / ${photo.h}`, maxHeight: '28rem', width: '100%' } : { aspectRatio: photos.length === 3 && i === 0 ? '1 / 2' : '1 / 1' }}
+          >
+            <img src={photo.src} alt="" width={photo.w} height={photo.h} loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]" />
+          </button>
+        ))}
+      </div>
+      {open !== null && <PhotoViewer photos={photos} index={open} onClose={() => setOpen(null)} onMove={setOpen} />}
+    </>
+  );
+}
+
+function VideoCard({ body }: { body: string }) {
+  const video = videoLink(body);
+  if (!video) return null;
+  return (
+    <a href={video.href} target="_blank" rel="noopener noreferrer" className="mt-2 flex items-center gap-3 rounded-xl bg-slate-50 p-2.5 ring-1 ring-inset ring-slate-200 hover:ring-blue-300">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-700 text-white">
+        <Play className="ml-0.5 h-4 w-4 fill-current" aria-hidden="true" />
+      </span>
+      <span className="min-w-0">
+        <span className="block text-sm font-bold text-ink">Ver video</span>
+        <span className="block text-xs text-slate-500">Se abre en {video.host}</span>
+      </span>
+    </a>
+  );
+}
+
+export function NewsBubble({ post, photos, fresh = false }: {
+  post: Pick<NewsPost, 'body' | 'createdAt' | 'editedAt' | 'pinned'> & { images?: NewsImage[] };
+  photos?: BubblePhoto[];
+  fresh?: boolean;
+}) {
+  const shown = photos ?? photosOf(post.images);
+  return (
+    <article className={`relative max-w-2xl rounded-2xl rounded-tl-md bg-white shadow-[0_1px_2px_rgba(15,34,58,0.06)] ring-1 ${fresh ? 'ring-blue-300' : 'ring-slate-200'}`}>
+      {post.pinned && (
+        <p className="inline-flex items-center gap-1 px-4 pt-3 text-xs font-bold text-amber-800">
+          <Pin className="h-3.5 w-3.5" aria-hidden="true" /> Fijado
+        </p>
+      )}
+      {shown.length > 0 && <div className={`px-1.5 pt-1.5`}><PhotoGrid photos={shown} /></div>}
+      <div className={`px-4 pb-2 ${shown.length || post.pinned ? 'pt-2' : 'pt-3'}`}>
+        {post.body && (
+          <p className="whitespace-pre-line text-[0.9375rem] leading-relaxed text-slate-800 [overflow-wrap:anywhere]">
+            <NewsText text={post.body} />
+          </p>
+        )}
+        <VideoCard body={post.body} />
+        <p className="mt-1.5 flex justify-end gap-1.5 text-xs tabular-nums text-slate-500">
+          {post.editedAt && <span>editado</span>}
+          <time dateTime={new Date(post.createdAt).toISOString()}>{timeFormat.format(post.createdAt)}</time>
+        </p>
+      </div>
+    </article>
+  );
+}
+
+/* ---------------- Datos ---------------- */
+
+export interface NewsState {
+  page: NewsPage | null;
+  error: boolean;
+  loading: boolean;
+  unread: number;
+  reload: () => void;
+  loadMore: () => void;
+  markSeen: () => void;
+  seenBefore: number; // último aviso visto antes de abrir la pestaña
+}
+
+const readSeen = () => {
+  try {
+    return Number(localStorage.getItem(SEEN_KEY)) || 0;
+  } catch {
+    return 0;
+  }
+};
+
+// Se carga al abrir el sitio para poder mostrar cuántos avisos nuevos hay en la pestaña.
+export function useNews(): NewsState {
+  const [page, setPage] = useState<NewsPage | null>(null);
+  const [error, setError] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [seen, setSeen] = useState(readSeen);
+  const [seenBefore, setSeenBefore] = useState(seen);
+
+  const fetchPage = useCallback(async (cursor?: number) => {
+    setLoading(true);
+    setError(false);
+    try {
+      const res = await fetch(`/api/news${cursor ? `?antes=${cursor}` : ''}`, { headers: { accept: 'application/json' } });
+      if (!res.ok) throw new Error(String(res.status));
+      const data = (await res.json()) as NewsPage;
+      setPage(prev => (cursor && prev ? { ...data, pinned: prev.pinned, posts: [...prev.posts, ...data.posts] } : data));
+    } catch {
+      setError(true);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void fetchPage(); }, [fetchPage]);
+
+  // Al volver a la pestaña del navegador después de un rato, busca avisos nuevos.
+  useEffect(() => {
+    let hiddenAt = 0;
+    const onVisibility = () => {
+      if (document.hidden) hiddenAt = Date.now();
+      else if (hiddenAt && Date.now() - hiddenAt > 5 * 60_000) void fetchPage();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [fetchPage]);
+
+  const all = page ? [...page.pinned, ...page.posts] : [];
+  const unread = all.filter(p => p.id > seen).length;
+
+  const markSeen = useCallback(() => {
+    if (!page || page.latestId <= seen) return;
+    setSeenBefore(seen);
+    setSeen(page.latestId);
+    try {
+      localStorage.setItem(SEEN_KEY, String(page.latestId));
+    } catch {
+      // Sin almacenamiento local, el aviso de nuevas vuelve a salir. No pasa nada.
+    }
+  }, [page, seen]);
+
+  return {
+    page,
+    error,
+    loading,
+    unread,
+    seenBefore,
+    markSeen,
+    reload: () => void fetchPage(),
+    loadMore: () => { if (page?.nextCursor) void fetchPage(page.nextCursor); },
+  };
+}
+
+/* ---------------- Vista ---------------- */
+
+export function News({ news, today }: { news: NewsState; today: string }) {
+  const { page, error, loading, markSeen, seenBefore } = news;
+
+  useEffect(() => { markSeen(); }, [markSeen]);
+
+  const groups: { key: string; label: string; posts: NewsPost[] }[] = [];
+  for (const post of page?.posts ?? []) {
+    const key = dayKey(post.createdAt);
+    const last = groups[groups.length - 1];
+    if (last?.key === key) last.posts.push(post);
+    else groups.push({ key, label: dayLabel(key, today, post.createdAt), posts: [post] });
+  }
+
+  return (
+    <section aria-labelledby="novedades-titulo" className="mx-auto max-w-3xl">
+      <div className="mb-6 flex items-center gap-3.5 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-brand-800 text-white">
+          <Megaphone className="h-5 w-5" aria-hidden="true" />
+        </span>
+        <div className="min-w-0">
+          <h2 id="novedades-titulo" className="text-lg font-extrabold tracking-tight text-ink">Novedades</h2>
+          <p className="text-sm text-slate-600">Avisos del Centro Local. Aquí solo publica el administrador; lo más reciente va primero.</p>
+        </div>
+      </div>
+
+      {!page && !error && (
+        <div className="space-y-3" aria-busy="true" aria-label="Cargando novedades">
+          {[0, 1, 2].map(i => <div key={i} className="h-24 max-w-2xl animate-pulse rounded-2xl rounded-tl-md bg-white ring-1 ring-slate-200" />)}
+        </div>
+      )}
+
+      {error && !page && (
+        <div className="rounded-2xl bg-white p-6 text-center ring-1 ring-slate-200">
+          <p className="text-sm text-slate-700">No se pudieron cargar las novedades. Revisa tu conexión.</p>
+          <button type="button" onClick={news.reload} className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand-700 px-4 text-sm font-bold text-white hover:bg-brand-800">
+            <RefreshCw className="h-4 w-4" aria-hidden="true" /> Intentar de nuevo
+          </button>
+        </div>
+      )}
+
+      {page && page.pinned.length === 0 && page.posts.length === 0 && (
+        <div className="rounded-2xl bg-white px-6 py-10 text-center ring-1 ring-slate-200">
+          <Megaphone className="mx-auto h-8 w-8 text-slate-300" aria-hidden="true" />
+          <p className="mt-3 text-sm font-bold text-ink">Todavía no hay novedades.</p>
+          <p className="mt-1 text-sm text-slate-600">Cuando el Centro Local publique un aviso, aparecerá aquí.</p>
+        </div>
+      )}
+
+      {page && page.pinned.length > 0 && (
+        <div className="mb-6 space-y-3">
+          {page.pinned.map(post => <NewsBubble key={post.id} post={post} fresh={post.id > seenBefore} />)}
+        </div>
+      )}
+
+      {groups.map(group => (
+        <div key={group.key} className="mb-6">
+          <h3 className="mb-3 flex justify-center">
+            <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-slate-600 ring-1 ring-slate-200">{group.label}</span>
+          </h3>
+          <ol className="space-y-3">
+            {group.posts.map(post => <li key={post.id}><NewsBubble post={post} fresh={post.id > seenBefore} /></li>)}
+          </ol>
+        </div>
+      ))}
+
+      {page?.nextCursor && (
+        <div className="flex justify-center">
+          <button type="button" onClick={news.loadMore} disabled={loading} className="min-h-11 rounded-xl bg-white px-4 text-sm font-bold text-brand-700 ring-1 ring-inset ring-slate-200 hover:ring-blue-300 disabled:opacity-60">
+            {loading ? 'Cargando' : 'Ver avisos anteriores'}
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}

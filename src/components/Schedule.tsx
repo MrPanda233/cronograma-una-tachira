@@ -1,16 +1,17 @@
 import { useState } from 'react';
 import { AnimatePresence, m } from 'motion/react';
-import { AlarmClock, Archive, BellRing, BookOpen, CalendarDays, ChevronDown, ExternalLink, Laptop, Mail, Send, Upload } from 'lucide-react';
-import type { CareerId } from '../data/careers';
-import { BLOG_116_URL, BLOG_MATE_URL } from '../data/people';
-import { ACTIVE_LAPSO, LAPSO_END } from '../data/careers';
-import { EVALUATIONS, LINK_DELIVERY_CODES, MISSING_DATES, type Evaluation } from '../data/schedule';
+import { AlarmClock, Archive, BellRing, BookOpen, CalendarDays, ChevronDown, ExternalLink, FileText, Globe, Laptop, Mail, Send, Upload, Video, type LucideIcon } from 'lucide-react';
+import type { FeaturedIcon } from '../../shared/content';
+import { useContent, type EvalView } from '../content/ContentContext';
 import { daysBetween, dueDate, formatDate, formatWeekday, isPending, nextKeyDate } from '../lib/dates';
 import { Chips, EASE_OUT, EmailLink, SectionHeading, StatusBadge, SubjectTag, useUi } from './ui';
 
-type Filter = 'todas' | CareerId;
+type Filter = string; // 'todas' o el código de una carrera
+type Evaluation = EvalView;
 
-const forCareer = (career: Filter) => EVALUATIONS.filter(e => career === 'todas' || e.careers.includes(career));
+const FEATURED_ICON: Record<FeaturedIcon, LucideIcon> = { laptop: Laptop, book: BookOpen, globe: Globe, file: FileText, calendar: CalendarDays, video: Video };
+
+const forCareer = (evals: Evaluation[], career: Filter) => evals.filter(e => career === 'todas' || e.careers.includes(career));
 
 const sortByNextDate = (evals: Evaluation[], today: string) =>
   [...evals].sort((a, b) => nextKeyDate(a, today).localeCompare(nextKeyDate(b, today)));
@@ -22,12 +23,13 @@ const nextStep = (ev: Evaluation, today: string) => {
 };
 
 function DeliveryNote({ ev }: { ev: Evaluation }) {
-  if (!LINK_DELIVERY_CODES.includes(ev.code)) return null;
+  if (!ev.byLink) return null;
   return <p className="mt-0.5 text-xs font-bold text-brand-700">Se entrega por enlace compartido</p>;
 }
 
 function CareerNote({ ev }: { ev: Evaluation }) {
-  if (ev.careers.length > 1) return null;
+  const { careers } = useContent();
+  if (ev.careers.length > 1 || careers.length < 2) return null;
   return <span className="ml-1.5 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-bold text-slate-600">Solo {ev.careers[0]}</span>;
 }
 
@@ -42,7 +44,8 @@ function DateCell({ ev }: { ev: Evaluation }) {
 }
 
 export function NextAlert({ career, today }: { career: Filter; today: string }) {
-  const pending = sortByNextDate(forCareer(career).filter(e => isPending(e, today)), today);
+  const { evaluations } = useContent();
+  const pending = sortByNextDate(forCareer(evaluations, career).filter(e => isPending(e, today)), today);
   if (pending.length === 0) return null;
   const nextDate = nextKeyDate(pending[0], today);
   const items = pending.filter(e => nextKeyDate(e, today) === nextDate);
@@ -71,9 +74,11 @@ export function NextAlert({ career, today }: { career: Filter; today: string }) 
               <li key={e.id} className="rounded-xl bg-black/15 p-3 text-sm">
                 <p className="font-bold">{nextStep(e, today)}: {e.code} {e.evalType}</p>
                 <p className="text-orange-50">{e.description}</p>
-                <a href={`mailto:${e.email}`} className="mt-1 inline-flex items-center gap-1.5 text-amber-100 underline decoration-amber-100/40 underline-offset-2 [overflow-wrap:anywhere] hover:decoration-amber-100">
-                  <Mail className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> {e.email}
-                </a>
+                {e.email && (
+                  <a href={`mailto:${e.email}`} className="mt-1 inline-flex items-center gap-1.5 text-amber-100 underline decoration-amber-100/40 underline-offset-2 [overflow-wrap:anywhere] hover:decoration-amber-100">
+                    <Mail className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> {e.email}
+                  </a>
+                )}
               </li>
             ))}
           </ul>
@@ -84,10 +89,11 @@ export function NextAlert({ career, today }: { career: Filter; today: string }) 
 }
 
 export function ScheduleList({ career, today }: { career: Filter; today: string }) {
-  const evals = forCareer(career);
+  const { content, evaluations, missing: allMissing } = useContent();
+  const evals = forCareer(evaluations, career);
   const upcoming = sortByNextDate(evals.filter(e => isPending(e, today)), today);
   const past = evals.filter(e => !isPending(e, today)).sort((a, b) => b.dateStr.localeCompare(a.dateStr));
-  const missing = MISSING_DATES.filter(item => career === "todas" || item.career === career);
+  const missing = allMissing.filter(item => career === 'todas' || item.career === career);
   const [showPast, setShowPast] = useState(false);
 
   return (
@@ -163,20 +169,22 @@ export function ScheduleList({ career, today }: { career: Filter; today: string 
 
       {upcoming.length === 0 && (
         <p className="mb-4 rounded-2xl bg-white p-6 text-center text-sm text-slate-600 ring-1 ring-slate-200">
-          {LAPSO_END && today > LAPSO_END
-            ? `El lapso ${ACTIVE_LAPSO} terminó. El próximo cronograma se publicará cuando salgan las fechas.`
-            : `Ya pasaron todas las entregas cargadas. El lapso ${ACTIVE_LAPSO} sigue en curso.`}
+          {content.lapso.end && today > content.lapso.end
+            ? `El lapso ${content.lapso.id} terminó. El próximo cronograma se publicará cuando salgan las fechas.`
+            : evals.length === 0
+              ? 'Todavía no hay entregas cargadas.'
+              : `Ya pasaron todas las entregas cargadas. El lapso ${content.lapso.id} sigue en curso.`}
         </p>
       )}
 
       {missing.map(item => (
-        <p key={item.code} className="mb-4 rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-950 ring-1 ring-inset ring-blue-200">
+        <p key={`${item.career}-${item.code}`} className="mb-4 rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-950 ring-1 ring-inset ring-blue-200">
           Las fechas de {item.code} {item.name} ({item.career}) aún no están en este cronograma. Consúltalas con tu asesor.
         </p>
       ))}
 
       {/* ENTREGAS PASADAS */}
-      <div className="mb-10 w-full">
+      {past.length > 0 && <div className="mb-10 w-full">
         <button
           onClick={() => setShowPast(v => !v)}
           aria-expanded={showPast}
@@ -212,30 +220,30 @@ export function ScheduleList({ career, today }: { career: Filter; today: string 
             </m.ul>
           )}
         </AnimatePresence>
-      </div>
+      </div>}
     </>
   );
 }
 
 export function ScheduleView({ today }: { today: string }) {
   const { notify } = useUi();
+  const { content, careers } = useContent();
   const [filter, setFilter] = useState<Filter>('todas');
   const options: { id: Filter; label: string }[] = [
-    { id: 'todas', label: 'Ambas carreras' },
-    { id: '281', label: '281' },
-    { id: '280', label: '280' },
+    { id: 'todas', label: careers.length === 2 ? 'Ambas carreras' : 'Todas las carreras' },
+    ...careers.map(c => ({ id: c.id, label: c.id })),
   ];
+  const active = options.some(o => o.id === filter) ? filter : 'todas';
   return (
     <>
-      <NextAlert career={filter} today={today} />
+      <NextAlert career={active} today={today} />
 
-      <div className="mb-8 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
-        {[
-          { href: BLOG_116_URL, Icon: Laptop, title: 'Blog Informática 116', detail: 'Sitio del asesor Ing. Danny Colmenares' },
-          { href: BLOG_MATE_URL, Icon: BookOpen, title: 'Blog de Matemática y Repositorio UNA', detail: 'matematicaunatachira.blogspot.com' },
-        ].map(({ href, Icon, title, detail }) => (
+      {content.featured.length > 0 && <div className="mb-8 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
+        {content.featured.map(({ url: href, icon, title, detail }) => {
+          const Icon = FEATURED_ICON[icon] ?? Globe;
+          return (
           <a
-            key={href}
+            key={href + title}
             href={href}
             target="_blank"
             rel="noopener noreferrer"
@@ -252,20 +260,21 @@ export function ScheduleView({ today }: { today: string }) {
             </span>
             <ExternalLink className="h-4 w-4 shrink-0 text-slate-400 transition-colors group-hover:text-brand-700" aria-label="Abre en otra pestaña" />
           </a>
-        ))}
-      </div>
+          );
+        })}
+      </div>}
 
       <SectionHeading Icon={CalendarDays} title="Cronograma general" />
       <div className="mb-4">
         <Chips
           id="filtro-cronograma"
           label="Filtrar por carrera"
-          value={filter}
+          value={active}
           options={options}
           onChange={id => { setFilter(id); notify('Filtro seleccionado', options.find(o => o.id === id)!.label); }}
         />
       </div>
-      <ScheduleList career={filter} today={today} />
+      <ScheduleList career={active} today={today} />
     </>
   );
 }

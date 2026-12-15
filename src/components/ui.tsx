@@ -1,7 +1,7 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { m } from 'motion/react';
 import { AlarmClock, CalendarClock, Check, Clock, Copy, type LucideIcon } from 'lucide-react';
-import { DEFAULT_COLOR, SUBJECT_COLOR } from '../data/careers';
+import { useContent } from '../content/ContentContext';
 
 export const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
@@ -32,7 +32,7 @@ export function StatusBadge({ days, verb }: { days: number; verb?: string }) {
 }
 
 export function SubjectTag({ code, children }: { code: string; children?: ReactNode }) {
-  const { tag } = SUBJECT_COLOR[code] ?? DEFAULT_COLOR;
+  const { tag } = useContent().color(code);
   return (
     <span className={`inline-flex shrink-0 items-center rounded-md px-2 py-0.5 text-xs font-bold tabular-nums ring-1 ring-inset ${tag}`}>
       {children ?? code}

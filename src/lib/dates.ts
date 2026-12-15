@@ -1,4 +1,9 @@
-import { TSP_HOURS, type Evaluation } from '../data/schedule';
+// Lo mínimo que necesitan los cálculos de fechas de una entrega.
+interface Dated {
+  kind: string;
+  dateStr: string;
+  due: string;
+}
 
 // Fecha de hoy en Venezuela (America/Caracas) como YYYY-MM-DD.
 export const getCaracasDateKey = (date: Date) => {
@@ -21,11 +26,11 @@ export const formatWeekday = (dateStr: string) =>
   new Intl.DateTimeFormat('es-VE', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
     .format(new Date(`${dateStr}T12:00:00Z`));
 
-// Último día para entregar. En un TSP es el día siguiente a la publicación.
-export const dueDate = (ev: Evaluation) => (ev.kind === 'TSP' ? addDays(ev.dateStr, Math.ceil(TSP_HOURS / 24)) : ev.dateStr);
+// Último día para entregar. En un TSP lo calcula el contenido según las horas de plazo.
+export const dueDate = (ev: Dated) => ev.due;
 
 // La próxima fecha que le importa al estudiante: en un TSP, primero la publicación y luego la entrega.
-export const nextKeyDate = (ev: Evaluation, today: string) =>
-  ev.kind === 'TSP' && today <= ev.dateStr ? ev.dateStr : dueDate(ev);
+export const nextKeyDate = (ev: Dated, today: string) =>
+  ev.kind === 'TSP' && today <= ev.dateStr ? ev.dateStr : ev.due;
 
-export const isPending = (ev: Evaluation, today: string) => dueDate(ev) >= today;
+export const isPending = (ev: Dated, today: string) => ev.due >= today;

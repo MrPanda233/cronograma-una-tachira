@@ -1,12 +1,13 @@
 import { ExternalLink, FileText, FolderOpen, MessageCircle, type LucideIcon } from 'lucide-react';
-import { DOCUMENT_LINKS, WHATSAPP_LINKS } from '../data/links';
+import type { LinkItem } from '../../shared/content';
+import { useContent } from '../content/ContentContext';
 import { SectionHeading } from './ui';
 
-function LinkList({ links, Icon }: { links: { title: string; url: string; host: string }[]; Icon: LucideIcon }) {
+function LinkList({ links, Icon }: { links: LinkItem[]; Icon: LucideIcon }) {
   return (
     <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
       {links.map(link => (
-        <li key={link.url}>
+        <li key={link.url + link.title}>
           <a href={link.url} target="_blank" rel="noopener noreferrer" className="group flex min-h-14 items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-blue-50/60">
             <span className="flex min-w-0 items-center gap-3">
               <Icon className="h-5 w-5 shrink-0 text-brand-700" aria-hidden="true" />
@@ -24,19 +25,21 @@ function LinkList({ links, Icon }: { links: { title: string; url: string; host: 
 }
 
 export function LinksView() {
+  const { content } = useContent();
   return (
     <div className="mb-10 space-y-8">
-      <section>
-        <SectionHeading Icon={FolderOpen} title="Enlaces oficiales" />
-        <p className="-mt-2 mb-4 max-w-2xl text-sm text-slate-600">
-          Material para revisar por orden y por código.
-        </p>
-        <LinkList links={DOCUMENT_LINKS} Icon={FileText} />
-      </section>
-      <section>
-        <SectionHeading Icon={MessageCircle} title="Canales de WhatsApp" />
-        <LinkList links={WHATSAPP_LINKS} Icon={MessageCircle} />
-      </section>
+      {content.linkGroups.map(group => {
+        const whatsapp = group.kind === 'whatsapp';
+        return (
+          <section key={group.id}>
+            <SectionHeading Icon={whatsapp ? MessageCircle : FolderOpen} title={group.title} />
+            {group.intro && <p className="-mt-2 mb-4 max-w-2xl text-sm text-slate-600">{group.intro}</p>}
+            {group.items.length > 0
+              ? <LinkList links={group.items} Icon={whatsapp ? MessageCircle : FileText} />
+              : <p className="rounded-2xl bg-white p-6 text-center text-sm text-slate-600 ring-1 ring-slate-200">Sin enlaces por ahora.</p>}
+          </section>
+        );
+      })}
     </div>
   );
 }

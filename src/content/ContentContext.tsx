@@ -1,0 +1,129 @@
+// Contenido del sitio para toda la web. Arranca con la última copia guardada en el teléfono (o la inicial)
+// y se actualiza con la versión del servidor, que es la que edita el administrador.
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { DEFAULT_CONTENT } from '../../shared/default-content';
+import { findPerson, findSubject, isoWeek, activeSubjects, type Career, type Evaluation, type Person, type SiteContent } from '../../shared/content';
+import { COLOR_CLASSES, DEFAULT_COLOR } from '../lib/colors';
+import { addDays } from '../lib/dates';
+
+const STORAGE_KEY = 'contenido-v1';
+
+export interface EvalView extends Evaluation {
+  dateStr: string;
+  due: string; // último día para entregar
+  subject: string;
+  advisor: string;
+  email: string;
+  week: string;
+  byLink: boolean;
+}
+
+export interface ContentApi {
+  content: SiteContent;
+  careers: Career[];
+  career: (id: string) => Career | undefined;
+  advisor: (id: string | undefined) => Person | undefined;
+  central: (id: string | undefined) => Person | undefined;
+  evaluations: EvalView[];
+  missing: { career: string; code: string; name: string }[];
+  color: (code: string) => { tag: string; border: string };
+  semesterLabel: string | null; // semestre en curso, si todas las carreras van por el mismo
+}
+
+export function buildApi(content: SiteContent): ContentApi {
+  const tspDays = Math.ceil(content.lapso.tspHours / 24);
+  const evaluations = content.evaluations.map((e): EvalView => {
+    const subject = findSubject(content, e.code, e.careers);
+    const advisor = findPerson(content.advisors, subject?.advisor);
+    return {
+      ...e,
+      dateStr: e.date,
+      due: e.kind === 'TSP' ? addDays(e.date, tspDays) : e.date,
+      subject: subject?.name ?? e.code,
+      advisor: advisor?.name ?? 'Asesor por confirmar',
+      email: advisor?.email ?? '',
+      week: `Sem. ${isoWeek(e.date)}`,
+      byLink: Boolean(subject?.byLink),
+    };
+  });
+
+  // Asignaturas del semestre en curso que todavía no tienen ninguna fecha cargada.
+  const missing = content.careers.flatMap(c =>
+    activeSubjects(c)
+      .filter(s => !content.evaluations.some(e => e.code === s.code && e.careers.includes(c.id)))
+      .map(s => ({ career: c.id, code: s.code, name: s.name })),
+  );
+
+  const labels = new Set(content.careers.map(c => c.semesters.find(s => s.id === c.activeSemester)?.label));
+  const semesterLabel = labels.size === 1 ? ([...labels][0] ?? null) : null;
+
+  return {
+    content,
+    careers: content.careers,
+    career: id => content.careers.find(c => c.id === id),
+    advisor: id => findPerson(content.advisors, id),
+    central: id => findPerson(content.central, id),
+    evaluations,
+    missing,
+    color: code => {
+      const name = content.colors[code];
+      return name ? COLOR_CLASSES[name] : DEFAULT_COLOR;
+    },
+    semesterLabel,
+  };
+}
+
+const ContentContext = createContext<ContentApi>(buildApi(DEFAULT_CONTENT));
+
+export const useContent = () => useContext(ContentContext);
+
+function savedCopy(): SiteContent {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const saved = JSON.parse(raw) as SiteContent;
+      if (saved && Array.isArray(saved.careers) && saved.careers.length > 0 && saved.version >= DEFAULT_CONTENT.version) return saved;
+    }
+  } catch {
+    // Copia dañada o almacenamiento bloqueado: se usa la inicial.
+  }
+  return DEFAULT_CONTENT;
+}
+
+// `override` lo usa el panel para la vista previa: muestra el borrador sin tocar el servidor.
+export function ContentProvider({ children, override }: { children: ReactNode; override?: SiteContent }) {
+  const [content, setContent] = useState<SiteContent>(() => override ?? savedCopy());
+
+  useEffect(() => {
+    if (override) return;
+    let cancelled = false;
+    const load = () =>
+      fetch('/api/content', { headers: { accept: 'application/json' } })
+        .then(r => (r.ok ? r.json() : null))
+        .then((data: { content?: SiteContent } | null) => {
+          if (cancelled || !data?.content) return;
+          setContent(prev => (prev.version === data.content!.version && prev.updatedAt === data.content!.updatedAt ? prev : data.content!));
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(data.content));
+          } catch {
+            // Sin espacio: no pasa nada, la próxima visita lo vuelve a pedir.
+          }
+        })
+        .catch(() => {});
+    load();
+    // Si la pestaña estuvo en segundo plano, al volver se revisa si hubo cambios.
+    let hiddenAt = 0;
+    const onVisibility = () => {
+      if (document.hidden) hiddenAt = Date.now();
+      else if (hiddenAt && Date.now() - hiddenAt > 5 * 60_000) load();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      cancelled = true;
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [override]);
+
+  const value = useMemo(() => buildApi(override ?? content), [override, content]);
+  return <ContentContext.Provider value={value}>{children}</ContentContext.Provider>;
+}

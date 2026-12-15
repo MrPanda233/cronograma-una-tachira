@@ -1,24 +1,27 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, LazyMotion, MotionConfig, m } from 'motion/react';
 import {
-  BookOpen, CalendarClock, CalendarDays, Check, CircleHelp, Clock, GraduationCap, HardHat, Info, Mail, MessagesSquare, Users, Wrench,
+  BookOpen, CalendarClock, CalendarDays, Check, CircleHelp, Clock, GraduationCap, Info, Mail, Megaphone, MessagesSquare, Users,
   type LucideIcon,
 } from 'lucide-react';
+import type { Career } from '../shared/content';
+import { CareerMenu } from './components/CareerMenu';
 import { CareerView } from './components/CareerView';
 import { Directory } from './components/Directory';
 import { LinksView } from './components/LinksView';
+import { News, useNews } from './components/News';
 import { ScheduleView } from './components/Schedule';
 import { CopyButton, EASE_OUT, UiContext } from './components/ui';
-import { ACTIVE_LAPSO, ACTIVE_SEMESTER } from './data/careers';
-import { SEDE_EMAIL } from './data/people';
+import { useContent } from './content/ContentContext';
 import { getCaracasDateKey } from './lib/dates';
 
-type Tab = 'cronograma' | '281' | '280' | 'asesores' | 'ayuda' | 'enlaces' | 'comentarios';
+type FixedTab = 'cronograma' | 'novedades' | 'asesores' | 'ayuda' | 'enlaces' | 'comentarios';
+// Una carrera se abre como #carrera-281.
+type Tab = FixedTab | `carrera-${string}`;
 
-const TABS: { id: Tab; label: string; short: string; toast: string; Icon: LucideIcon }[] = [
+const TABS: { id: FixedTab; label: string; short: string; toast: string; Icon: LucideIcon }[] = [
   { id: 'cronograma', label: 'Cronograma general', short: 'Cronograma', toast: 'Cronograma general', Icon: CalendarDays },
-  { id: '281', label: 'TSU HSI (281)', short: '281', toast: 'TSU Higiene y Seguridad Industrial (281)', Icon: HardHat },
-  { id: '280', label: 'Ing. Industrial (280)', short: '280', toast: 'Ingeniería Industrial (280)', Icon: Wrench },
+  { id: 'novedades', label: 'Novedades', short: 'Novedades', toast: 'Novedades', Icon: Megaphone },
   { id: 'asesores', label: 'Asesores', short: 'Asesores', toast: 'Directorio de asesores', Icon: Users },
   { id: 'ayuda', label: 'Ayuda', short: 'Ayuda', toast: 'Ayuda y preguntas', Icon: CircleHelp },
   { id: 'enlaces', label: 'Enlaces', short: 'Enlaces', toast: 'Enlaces oficiales', Icon: BookOpen },
@@ -26,9 +29,17 @@ const TABS: { id: Tab; label: string; short: string; toast: string; Icon: Lucide
 ];
 
 const tabFromHash = (): Tab => {
-  const hash = window.location.hash.slice(1);
-  return TABS.some(t => t.id === hash) ? (hash as Tab) : 'cronograma';
+  const hash = decodeURIComponent(window.location.hash.slice(1));
+  if (TABS.some(t => t.id === hash)) return hash as FixedTab;
+  if (/^carrera-[0-9A-Za-z-]{1,10}$/.test(hash)) return hash as Tab;
+  // Enlaces viejos: #281 y #280.
+  if (/^[0-9]{3}$/.test(hash)) return `carrera-${hash}`;
+  return 'cronograma';
 };
+
+const careerTabId = (tab: Tab) => (tab.startsWith('carrera-') ? tab.slice('carrera-'.length) : null);
+
+const listFormat = new Intl.ListFormat('es', { style: 'long', type: 'conjunction' });
 
 const loadMotionFeatures = () => import('./motion-features').then(mod => mod.default);
 
@@ -51,12 +62,15 @@ function LiveClock() {
 }
 
 export default function App() {
+  const api = useContent();
+  const { content, careers } = api;
   const [today, setToday] = useState(() => getCaracasDateKey(new Date()));
   const [activeTab, setActiveTab] = useState<Tab>(tabFromHash);
   const [copied, setCopied] = useState<string | null>(null);
   const [toast, setToast] = useState<{ id: number; title: string; subtitle: string } | null>(null);
   const navRef = useRef<HTMLElement>(null);
-  const activeTabRef = useRef<HTMLButtonElement>(null);
+  const news = useNews();
+
 
   // La fecha de referencia cambia a medianoche (hora de Venezuela).
   useEffect(() => {
@@ -66,7 +80,7 @@ export default function App() {
 
   // En celular las pestañas se deslizan: la activa siempre queda a la vista.
   useEffect(() => {
-    activeTabRef.current?.scrollIntoView({ inline: 'center', block: 'nearest' });
+    navRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
   }, [activeTab]);
 
   useEffect(() => {
@@ -98,12 +112,54 @@ export default function App() {
 
   const ui = useMemo(() => ({ notify, copy, copied }), [notify, copy, copied]);
 
-  const selectTab = (tab: (typeof TABS)[number]) => {
-    setActiveTab(tab.id);
-    notify('Pestaña seleccionada', tab.toast);
-    window.history.replaceState(null, '', `#${tab.id}`);
+  const goTo = (id: Tab, title: string, text: string) => {
+    setActiveTab(id);
+    notify(title, text);
+    window.history.replaceState(null, '', `#${id}`);
     const nav = navRef.current;
     if (nav && window.scrollY > nav.offsetTop) window.scrollTo({ top: nav.offsetTop });
+  };
+  const selectTab = (tab: (typeof TABS)[number]) => goTo(tab.id, 'Pestaña seleccionada', tab.toast);
+  const selectCareer = (career: Career) => goTo(`carrera-${career.id}`, 'Carrera seleccionada', `${career.name} (${career.id})`);
+
+  // Si la carrera del enlace no existe (o se borró), se muestra el cronograma general.
+  const careerId = careerTabId(activeTab);
+  const openCareer = careerId ? api.career(careerId) : undefined;
+  const shownTab: Tab = careerId && !openCareer ? 'cronograma' : activeTab;
+
+  const careerLine = careers.length <= 3
+    ? listFormat.format(careers.map(c => `${c.name} (${c.id})`))
+    : `${careers.length} carreras del Centro Local Táchira`;
+
+  const underline = (
+    <m.span
+      layoutId="tab-underline"
+      className="absolute inset-x-1.5 -bottom-px h-[3px] rounded-full bg-brand-800"
+      transition={{ type: 'spring', stiffness: 500, damping: 38 }}
+    />
+  );
+
+  const renderTab = (tab: (typeof TABS)[number]) => {
+    const active = shownTab === tab.id;
+    const { Icon } = tab;
+    return (
+      <button
+        key={tab.id}
+        onClick={() => selectTab(tab)}
+        aria-current={active ? 'page' : undefined}
+        className={`relative flex min-h-12 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-1 py-3 text-sm font-bold transition-colors sm:px-3 ${active ? 'text-brand-800' : 'text-slate-500 hover:text-slate-900'}`}
+      >
+        <Icon className="hidden h-4 w-4 shrink-0 sm:block" aria-hidden="true" />
+        <span className="lg:hidden">{tab.short}</span>
+        <span className="hidden lg:inline">{tab.label}</span>
+        {tab.id === 'novedades' && news.unread > 0 && !active && (
+          <span className="ml-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-[0.6875rem] font-bold tabular-nums text-white">
+            {news.unread > 9 ? '9+' : news.unread}<span className="sr-only"> {news.unread === 1 ? 'aviso nuevo' : 'avisos nuevos'}</span>
+          </span>
+        )}
+        {active && underline}
+      </button>
+    );
   };
 
   return (
@@ -145,14 +201,14 @@ export default function App() {
             <header className="w-full bg-gradient-to-br from-brand-800 to-brand-600 px-4 pb-8 pt-7 text-center text-white sm:px-6 md:pb-10 md:pt-9">
               <GraduationCap className="mx-auto mb-3 h-9 w-9 text-blue-100" strokeWidth={1.75} aria-hidden="true" />
               <h1 className="text-balance text-[1.75rem] font-extrabold leading-tight tracking-tight sm:text-4xl">
-                Cronograma de entregas
+                {content.site.title}
               </h1>
-              <p className="mt-1 text-base font-bold text-blue-100 sm:text-lg">Lapso {ACTIVE_LAPSO}, Semestre {ACTIVE_SEMESTER}</p>
+              <p className="mt-1 text-base font-bold text-blue-100 sm:text-lg">Lapso {content.lapso.id}{api.semesterLabel ? `, ${api.semesterLabel}` : ''}</p>
               <p className="mx-auto mt-3 max-w-xl text-balance text-sm text-blue-50 sm:text-base">
-                Hecho por estudiantes, para estudiantes del Centro Local Táchira
+                {content.site.tagline}
               </p>
               <p className="mx-auto mt-1 max-w-xl text-balance text-xs text-blue-100/90 sm:text-sm">
-                TSU Higiene y Seguridad Industrial (281) e Ingeniería Industrial (280)
+                {careerLine}
               </p>
 
               <div className="mt-5 flex flex-col items-center justify-center gap-2 sm:flex-row sm:flex-wrap">
@@ -161,7 +217,7 @@ export default function App() {
                 </div>
                 <div className="inline-flex items-center gap-2 rounded-full bg-amber-400/15 px-3.5 py-1.5 text-xs text-amber-50 ring-1 ring-inset ring-amber-200/30 sm:text-sm">
                   <CalendarClock className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span className="text-balance">Atención: <strong>viernes 1 a 5 p. m. y sábados 8 a. m. a 12 m.</strong></span>
+                  <span className="text-balance">Atención: <strong>{content.site.attention}</strong></span>
                 </div>
               </div>
             </header>
@@ -171,7 +227,7 @@ export default function App() {
               <div className="mx-auto flex max-w-6xl items-start justify-center gap-2 px-4 py-2.5 text-xs leading-relaxed sm:items-center sm:px-6">
                 <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 sm:mt-0" aria-hidden="true" />
                 <p>
-                  <strong>Sitio no oficial.</strong> No pertenece a la Universidad Nacional Abierta ni al Centro Local Táchira. Confirma fechas e instrucciones con tu asesor.
+                  <strong>Sitio no oficial.</strong> {content.site.disclaimer}
                 </p>
               </div>
             </div>
@@ -179,51 +235,30 @@ export default function App() {
             {/* PESTAÑAS */}
             <nav ref={navRef} className="sticky top-0 z-30 w-full border-b border-slate-200 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/85" aria-label="Secciones">
               <div data-scroll-x className="scrollbar-none mx-auto flex max-w-6xl justify-between gap-0.5 overflow-x-auto overscroll-x-contain px-2 [mask-image:linear-gradient(to_right,transparent,black_10px,black_calc(100%-22px),transparent)] sm:justify-center sm:gap-2 sm:px-4 sm:[mask-image:none]">
-                {TABS.map(tab => {
-                  const active = activeTab === tab.id;
-                  const { Icon } = tab;
-                  return (
-                    <button
-                      key={tab.id}
-                      ref={active ? activeTabRef : undefined}
-                      onClick={() => selectTab(tab)}
-                      aria-current={active ? 'page' : undefined}
-                      className={`relative flex min-h-12 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-1 py-3 text-sm font-bold transition-colors sm:px-3 ${active ? 'text-brand-800' : 'text-slate-500 hover:text-slate-900'}`}
-                    >
-                      <Icon className="hidden h-4 w-4 shrink-0 sm:block" aria-hidden="true" />
-                      <span className="lg:hidden">{tab.short}</span>
-                      <span className="hidden lg:inline">{tab.label}</span>
-                      {active && (
-                        <m.span
-                          layoutId="tab-underline"
-                          className="absolute inset-x-1.5 -bottom-px h-[3px] rounded-full bg-brand-800"
-                          transition={{ type: 'spring', stiffness: 500, damping: 38 }}
-                        />
-                      )}
-                    </button>
-                  );
-                })}
+                {renderTab(TABS[0])}
+                <CareerMenu careers={careers} activeId={openCareer?.id ?? null} onSelect={selectCareer} underline={underline} />
+                {TABS.slice(1).map(renderTab)}
               </div>
             </nav>
 
             <main className="mx-auto box-border w-full max-w-6xl px-4 py-6 sm:px-6 md:py-8">
               <AnimatePresence mode="wait" initial={false}>
                 <m.div
-                  key={activeTab}
+                  key={shownTab}
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -4, transition: { duration: 0.12 } }}
                   transition={{ duration: 0.22, ease: EASE_OUT }}
                 >
-                  {activeTab === 'cronograma' && <ScheduleView today={today} />}
-                  {activeTab === '281' && <CareerView careerId="281" today={today} />}
-                  {activeTab === '280' && <CareerView careerId="280" today={today} />}
-                  {activeTab === 'asesores' && <Directory />}
+                  {shownTab === 'cronograma' && <ScheduleView today={today} />}
+                  {openCareer && <CareerView key={openCareer.id} career={openCareer} today={today} />}
+                  {shownTab === 'novedades' && <News news={news} today={today} />}
+                  {shownTab === 'asesores' && <Directory />}
                   <Suspense fallback={<p className="py-10 text-center text-sm text-slate-600">Cargando</p>}>
-                    {activeTab === 'ayuda' && <Help />}
-                    {activeTab === 'comentarios' && <Comments />}
+                    {shownTab === 'ayuda' && <Help />}
+                    {shownTab === 'comentarios' && <Comments />}
                   </Suspense>
-                  {activeTab === 'enlaces' && <LinksView />}
+                  {shownTab === 'enlaces' && <LinksView />}
                 </m.div>
               </AnimatePresence>
             </main>
@@ -233,16 +268,16 @@ export default function App() {
               <div className="mx-auto max-w-6xl px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-8 sm:px-6">
                 <div className="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
                   <div className="max-w-xl space-y-2 text-sm leading-relaxed">
-                    <p className="text-base font-bold text-white">Cronograma de entregas, lapso {ACTIVE_LAPSO}</p>
-                    <p>Iremos sumando más carreras.</p>
+                    <p className="text-base font-bold text-white">{content.site.title}, lapso {content.lapso.id}</p>
+                    <p className="whitespace-pre-line">{content.site.footer}</p>
                   </div>
                   <div className="space-y-1 text-sm md:text-right">
                     <p>Envía copia de cada entrega al correo de la sede:</p>
                     <div className="flex items-center gap-1 md:justify-end">
-                      <a href={`mailto:${SEDE_EMAIL}`} className="inline-flex items-center gap-1.5 font-bold text-white underline decoration-blue-300/50 underline-offset-4 [overflow-wrap:anywhere] hover:decoration-white">
-                        <Mail className="h-4 w-4 shrink-0" aria-hidden="true" /> {SEDE_EMAIL}
+                      <a href={`mailto:${content.site.sedeEmail}`} className="inline-flex items-center gap-1.5 font-bold text-white underline decoration-blue-300/50 underline-offset-4 [overflow-wrap:anywhere] hover:decoration-white">
+                        <Mail className="h-4 w-4 shrink-0" aria-hidden="true" /> {content.site.sedeEmail}
                       </a>
-                      <CopyButton text={SEDE_EMAIL} tone="dark" />
+                      <CopyButton text={content.site.sedeEmail} tone="dark" />
                     </div>
                   </div>
                 </div>

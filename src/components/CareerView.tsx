@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { AnimatePresence, m } from 'motion/react';
-import { CalendarDays, Download, Eye, FolderDown, Globe, GraduationCap, Info } from 'lucide-react';
-import { ACTIVE_LAPSO, ACTIVE_SEMESTER, CAREERS, planDownloadUrl, planViewUrl, type CareerId, type Subject } from '../data/careers';
-import { ADVISORS, CENTRAL, type Person } from '../data/people';
+import { CalendarDays, Download, Eye, FolderDown, Globe, GraduationCap, Info, Link2 } from 'lucide-react';
+import { planDownloadUrl, planViewUrl, type Career, type Subject } from '../../shared/content';
+import { useContent } from '../content/ContentContext';
 import { NextAlert, ScheduleList } from './Schedule';
 import { Chips, CopyButton, EASE_OUT, EmailLink, SectionHeading, SubjectTag, useUi } from './ui';
 
 function SubjectRow({ subject }: { subject: Subject }) {
-  const advisor: Person = ADVISORS[subject.advisor];
-  const central = subject.central ? CENTRAL[subject.central] : null;
+  const api = useContent();
+  const advisor = api.advisor(subject.advisor) ?? { id: '', name: 'Asesor por confirmar' };
+  const central = api.central(subject.central);
   return (
     <li className="flex flex-col gap-3 px-4 py-4 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
       <div className="flex min-w-0 items-start gap-3">
@@ -29,9 +30,14 @@ function SubjectRow({ subject }: { subject: Subject }) {
               <Info className="mt-px h-3.5 w-3.5 shrink-0 text-brand-700" aria-hidden="true" /> {subject.note}
             </p>
           )}
+          {subject.byLink && (
+            <p className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-brand-700">
+              <Link2 className="h-3.5 w-3.5" aria-hidden="true" /> Se entrega por enlace compartido
+            </p>
+          )}
           {central && (
             <p className="text-xs text-slate-600">
-              Corrige TP y TSP en nivel central: <span className="font-bold">{central.name}</span>, <EmailLink email={central.email} />
+              Corrige TP y TSP en nivel central: <span className="font-bold">{central.name}</span>{central.email && <>, <EmailLink email={central.email} /></>}
             </p>
           )}
         </div>
@@ -72,12 +78,14 @@ function SubjectRow({ subject }: { subject: Subject }) {
   );
 }
 
-export function CareerView({ careerId, today }: { careerId: CareerId; today: string }) {
+export function CareerView({ career, today }: { career: Career; today: string }) {
   const { notify } = useUi();
-  const career = CAREERS[careerId];
-  const [semesterId, setSemesterId] = useState(ACTIVE_SEMESTER);
+  const { content } = useContent();
+  const careerId = career.id;
+  const lapso = content.lapso.id;
+  const [semesterId, setSemesterId] = useState(career.activeSemester);
   const semester = career.semesters.find(s => s.id === semesterId) ?? career.semesters[0];
-  const isActive = semester.id === ACTIVE_SEMESTER;
+  const isActive = semester.id === career.activeSemester;
   const totalUC = semester.subjects.reduce((sum, s) => sum + s.uc, 0);
 
   return (
@@ -93,11 +101,11 @@ export function CareerView({ careerId, today }: { careerId: CareerId; today: str
             </h2>
             <p className="text-sm text-slate-600">{career.totalUC} U.C. en total. Máximo {career.maxUC} U.C. por semestre.</p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          {career.plansFolder && <div className="flex flex-wrap gap-2">
             <a href={career.plansFolder} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-bold text-brand-700 ring-1 ring-inset ring-blue-200 transition-colors hover:bg-blue-50">
               <FolderDown className="h-4 w-4" aria-hidden="true" /> Todos los planes
             </a>
-          </div>
+          </div>}
         </div>
       </section>
 
@@ -109,7 +117,7 @@ export function CareerView({ careerId, today }: { careerId: CareerId; today: str
           options={career.semesters.map(s => ({
             id: s.id,
             label: s.label,
-            hint: s.id === ACTIVE_SEMESTER ? ACTIVE_LAPSO : undefined,
+            hint: s.id === career.activeSemester ? lapso : undefined,
           }))}
           onChange={id => {
             setSemesterId(id);
@@ -127,14 +135,18 @@ export function CareerView({ careerId, today }: { careerId: CareerId; today: str
           transition={{ duration: 0.22, ease: EASE_OUT }}
         >
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="text-base font-bold text-ink">{semester.label}{isActive ? `, lapso ${ACTIVE_LAPSO}` : ''}</h3>
+            <h3 className="text-base font-bold text-ink">{semester.label}{isActive ? `, lapso ${lapso}` : ''}</h3>
             <p className="text-sm tabular-nums text-slate-600">{semester.subjects.length} asignaturas, {totalUC} U.C.</p>
           </div>
           {semester.note && <p className="mb-3 max-w-3xl text-sm text-slate-600">{semester.note}</p>}
 
-          <ul className="mb-8 divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
-            {semester.subjects.map(subject => <SubjectRow key={subject.code} subject={subject} />)}
-          </ul>
+          {semester.subjects.length > 0 ? (
+            <ul className="mb-8 divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
+              {semester.subjects.map(subject => <SubjectRow key={subject.code} subject={subject} />)}
+            </ul>
+          ) : (
+            <p className="mb-8 rounded-2xl bg-white p-6 text-center text-sm text-slate-600 ring-1 ring-slate-200">Este semestre todavía no tiene asignaturas cargadas.</p>
+          )}
 
           {isActive && (
             <>

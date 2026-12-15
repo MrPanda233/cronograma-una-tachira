@@ -3,72 +3,11 @@ import { AnimatePresence, m } from 'motion/react';
 import {
   ArrowRight, Check, ChevronDown, CircleHelp, ExternalLink, FileText, Lightbulb, Link2, Mail, MessageCircle, Paperclip, Send, ShieldCheck, X,
 } from 'lucide-react';
-import { ACTIVE_LAPSO, activeSubjects, type CareerId } from '../data/careers';
-import { EXAMENES_URL, MATERIAL_URL, TSP_URL, VALIDADOS_URL } from '../data/links';
-import { ADVISORS, SEDE_EMAIL } from '../data/people';
-import { EVALUATIONS, LINK_DELIVERY_CODES } from '../data/schedule';
+import { activeSubjects } from '../../shared/content';
+import { useContent } from '../content/ContentContext';
 import { Chips, CopyButton, EASE_OUT, SectionHeading, useUi } from './ui';
 
 /* ---------- Conceptos: TP, TSP, MR y plan de curso ---------- */
-
-type ConceptId = 'tp' | 'tsp' | 'mr' | 'plan';
-
-const CONCEPTS: Record<ConceptId, {
-  short: string;
-  name: string;
-  what: string;
-  example: string;
-  steps: { title: string; detail: string }[];
-}> = {
-  tp: {
-    short: 'TP',
-    name: 'Trabajo Práctico',
-    what: 'Es una tarea que haces en casa, con tiempo, para demostrar que lograste uno o varios objetivos de la asignatura. Tiene una fecha límite fija.',
-    example: '115 TP2: comprensión lectora y redacción académica. Fecha límite: 07/11/2026. Tienes semanas para trabajarlo, pero debes entregarlo ese día a más tardar.',
-    steps: [
-      { title: 'Descarga el enunciado', detail: 'Búscalo en la página del SDA con el código de tu asignatura. Revisa qué objetivos evalúa.' },
-      { title: 'Hazlo con calma', detail: 'Usa el material instruccional y sigue lo que indique tu asesor. Cita tus fuentes si te lo piden.' },
-      { title: 'Envíalo por correo', detail: 'A tu asesor, con copia a la sede, antes de la fecha límite. Va en un solo PDF, salvo que tu asesor pida otra cosa, como en 116, que se entrega por enlace.' },
-      { title: 'Prepárate para defenderlo', detail: 'El asesor puede convocarte a una verificación para que expliques tu trabajo.' },
-    ],
-  },
-  tsp: {
-    short: 'TSP',
-    name: 'Trabajo Sustitutivo de Prueba',
-    what: 'Reemplaza al examen: en vez de presentar una prueba en el aula, resuelves un trabajo en casa en poco tiempo. La fecha del cronograma es el día en que se publica, no el día de entrega.',
-    example: '177 TSP2: el SDA lo publica el 14/11/2026. Con 24 horas de plazo, debes entregarlo a más tardar el 15/11/2026.',
-    steps: [
-      { title: 'El SDA lo publica', detail: 'Ese día entra a la página del SDA y descarga el TSP de tu asignatura. Está en la sección de trabajos sustitutivos.' },
-      { title: 'Corre el tiempo', detail: 'Normalmente tienes 24 horas, pero el plazo exacto lo indica cada enunciado. Léelo primero.' },
-      { title: 'Entrega al día siguiente', detail: 'Envía un solo PDF a tu asesor, con copia a la sede, antes de que venza el plazo.' },
-      { title: 'Compara con el MR', detail: 'Después se publica el Modelo de Respuesta y puedes revisar qué lograste.' },
-    ],
-  },
-  mr: {
-    short: 'MR',
-    name: 'Modelo de Respuesta',
-    what: 'Es la solución oficial de un TP o TSP. Muestra las respuestas correctas y los criterios para corregir cada objetivo. Se publica después de la evaluación, así que no está disponible mientras resuelves.',
-    example: 'Entregaste tu TSP1 de Matemática. Días después sale el MR: lo comparas pregunta por pregunta y ves qué objetivos lograste antes de que te llegue la nota.',
-    steps: [
-      { title: 'Entregas tu trabajo', detail: 'Primero se cierra la evaluación. El MR no aparece antes.' },
-      { title: 'Sale el MR', detail: 'Lo publica el SDA junto al trabajo. Descárgalo con el mismo código de asignatura.' },
-      { title: 'Comparas tus respuestas', detail: 'Revisa objetivo por objetivo: qué hiciste bien y dónde te equivocaste.' },
-      { title: 'Estudias lo que faltó', detail: 'Te sirve para preparar lo que viene y para aclarar dudas con tu asesor.' },
-    ],
-  },
-  plan: {
-    short: 'Plan de curso',
-    name: 'Plan de curso',
-    what: 'Es el documento de la asignatura con sus objetivos y contenidos. Cada asesor indica cómo trabaja: algunos publican su propia metodología, como el de 116 en su blog. Siempre vale lo que diga tu asesor.',
-    example: 'Abre la sección de tu carrera, elige el semestre y toca "Plan de curso" al lado de la asignatura. Se descarga en PDF.',
-    steps: [
-      { title: 'Busca tu carrera', detail: 'Entra en 281 o 280. Las asignaturas están ordenadas por semestre.' },
-      { title: 'Descarga el plan', detail: 'Hay un botón por asignatura. No necesitas cuenta de Google.' },
-      { title: 'Pregunta cómo evalúa tu asesor', detail: 'Revisa si la asignatura lleva TP, TSP o prueba. Si tu asesor tiene su propia metodología, sigue la suya.' },
-      { title: 'Anota tus fechas', detail: 'Cruza lo que sabes con el cronograma general para organizarte.' },
-    ],
-  },
-};
 
 function StepFlow({ steps }: { steps: { title: string; detail: string }[] }) {
   const id = useId();
@@ -185,8 +124,12 @@ function MrCompare() {
 
 function ConceptExplorer() {
   const { notify } = useUi();
-  const [selected, setSelected] = useState<ConceptId>('tp');
-  const concept = CONCEPTS[selected];
+  const { content } = useContent();
+  const concepts = content.concepts;
+  const [selectedId, setSelected] = useState(concepts[0]?.id ?? '');
+  const concept = concepts.find(c => c.id === selectedId) ?? concepts[0];
+  if (!concept) return null;
+  const selected = concept.id;
   return (
     <section className="mb-10">
       <SectionHeading Icon={Lightbulb} title="¿Qué significa cada cosa?" />
@@ -195,8 +138,8 @@ function ConceptExplorer() {
           id="concepto"
           label="Elegir concepto"
           value={selected}
-          options={(Object.keys(CONCEPTS) as ConceptId[]).map(id => ({ id, label: CONCEPTS[id].short }))}
-          onChange={id => { setSelected(id); notify('Tema seleccionado', CONCEPTS[id].name); }}
+          options={concepts.map(c => ({ id: c.id, label: c.short }))}
+          onChange={id => { setSelected(id); notify('Tema seleccionado', concepts.find(c => c.id === id)!.name); }}
         />
       </div>
       <div className="rounded-2xl bg-white p-4 ring-1 ring-slate-200 sm:p-5">
@@ -209,7 +152,7 @@ function ConceptExplorer() {
             transition={{ duration: 0.22, ease: EASE_OUT }}
           >
             <h3 className="text-lg font-bold text-ink">{concept.name}</h3>
-            <p className="mb-4 mt-1 max-w-3xl leading-relaxed text-slate-700">{concept.what}</p>
+            <p className="mb-4 mt-1 max-w-3xl whitespace-pre-line leading-relaxed text-slate-700">{concept.what}</p>
             <StepFlow key={selected} steps={concept.steps} />
             <p className="mt-3 max-w-3xl rounded-xl bg-blue-50 px-4 py-3 text-sm leading-relaxed text-blue-950">
               <strong>Ejemplo.</strong> {concept.example}
@@ -257,9 +200,16 @@ function PreviewRow({ label, value, children, copyLabel }: { label: string; valu
 }
 
 function EmailBuilder() {
-  const [careerId, setCareerId] = useState<CareerId>('281');
-  const subjects = activeSubjects(careerId);
-  const [code, setCode] = useState(subjects[0].code);
+  const api = useContent();
+  const { content, careers, evaluations } = api;
+  const lapso = content.lapso.id;
+  const sedeEmail = content.site.sedeEmail;
+  const withSubjects = careers.filter(c => activeSubjects(c).length > 0);
+  const [careerChoice, setCareerId] = useState(withSubjects[0]?.id ?? '');
+  const career = withSubjects.find(c => c.id === careerChoice) ?? withSubjects[0];
+  const subjects = career ? activeSubjects(career) : [];
+  const careerId = career?.id ?? '';
+  const [code, setCode] = useState(subjects[0]?.code ?? '');
   const [evalChoice, setEvalChoice] = useState('');
   const [name, setName] = useState('');
   const [cedula, setCedula] = useState('');
@@ -267,14 +217,16 @@ function EmailBuilder() {
   const [segment, setSegment] = useState<number | null>(null);
 
   const subject = subjects.find(s => s.code === code) ?? subjects[0];
-  const advisor: { name: string; email?: string } = ADVISORS[subject.advisor];
+  const advisor = api.advisor(subject?.advisor) ?? { name: 'su asesor', email: undefined };
 
   const evalOptions = useMemo(() => {
-    const fromSchedule = EVALUATIONS
-      .filter(e => e.code === subject.code && e.careers.includes(careerId))
+    const fromSchedule = evaluations
+      .filter(e => e.code === subject?.code && e.careers.includes(careerId))
       .map(e => e.evalType.replace(/\s+/g, ''));
-    return fromSchedule.length > 0 ? fromSchedule : FALLBACK_EVALS;
-  }, [subject.code, careerId]);
+    return fromSchedule.length > 0 ? [...new Set(fromSchedule)] : FALLBACK_EVALS;
+  }, [evaluations, subject?.code, careerId]);
+
+  if (!subject) return null;
 
   const evalValue = evalOptions.includes(evalChoice) ? evalChoice : evalOptions[0];
   const cleanName = name.trim().replace(/_/g, ' ').replace(/\s+/g, ' ');
@@ -285,16 +237,16 @@ function EmailBuilder() {
     { text: evalValue, label: 'Evaluación', help: 'Lo que estás entregando: TP1, TP2, TSP1 o el objetivo que te pidan.' },
     { text: cleanName || 'Nombre', label: 'Tu nombre', help: 'Escríbelo igual que en tu inscripción. El nombre va en el asunto, no en el archivo.' },
     { text: cleanCedula || 'Cédula', label: 'Tu cédula', help: 'Solo números, sin puntos y sin la V.' },
-    { text: ACTIVE_LAPSO, label: 'Lapso', help: 'El lapso en curso. Cambia cada semestre.' },
+    { text: lapso, label: 'Lapso', help: 'El lapso en curso. Cambia cada semestre.' },
   ];
 
   const subjectLine = segments.map(s => s.text).join('_');
-  const fileName = `${subject.code}_${evalValue}_${cleanCedula || 'Cédula'}_${ACTIVE_LAPSO}.pdf`;
-  const byLink = LINK_DELIVERY_CODES.includes(subject.code);
+  const fileName = `${subject.code}_${evalValue}_${cleanCedula || 'Cédula'}_${lapso}.pdf`;
+  const byLink = Boolean(subject.byLink);
   const cleanLink = link.trim();
   const ready = Boolean(cleanName && cleanCedula && (!byLink || cleanLink));
-  const body = `Buenos días, ${advisor.name}.\n\nLe envío mi ${evalValue} de la asignatura ${subject.code} ${subject.name}, lapso ${ACTIVE_LAPSO}.${byLink ? `\n\nEnlace: ${cleanLink}` : ''}\n\nNombre: ${cleanName}\nCédula: ${cleanCedula}\n\nSaludos.`;
-  const mailto = `mailto:${advisor.email ?? ''}?cc=${encodeURIComponent(SEDE_EMAIL)}&subject=${encodeURIComponent(subjectLine)}&body=${encodeURIComponent(body)}`;
+  const body = `Buenos días, ${advisor.name}.\n\nLe envío mi ${evalValue} de la asignatura ${subject.code} ${subject.name}, lapso ${lapso}.${byLink ? `\n\nEnlace: ${cleanLink}` : ''}\n\nNombre: ${cleanName}\nCédula: ${cleanCedula}\n\nSaludos.`;
+  const mailto = `mailto:${advisor.email ?? ''}?cc=${encodeURIComponent(sedeEmail)}&subject=${encodeURIComponent(subjectLine)}&body=${encodeURIComponent(body)}`;
 
   return (
     <section className="mb-10">
@@ -309,8 +261,8 @@ function EmailBuilder() {
             id="correo-carrera"
             label="Elegir carrera"
             value={careerId}
-            options={[{ id: '281', label: '281' }, { id: '280', label: '280' }]}
-            onChange={id => { setCareerId(id); setCode(activeSubjects(id)[0].code); }}
+            options={withSubjects.map(c => ({ id: c.id, label: c.id }))}
+            onChange={id => { setCareerId(id); setCode(activeSubjects(withSubjects.find(c => c.id === id)!)[0].code); }}
           />
           <Field label="Asignatura">
             <select value={subject.code} onChange={e => setCode(e.target.value)} className={inputClass}>
@@ -338,7 +290,7 @@ function EmailBuilder() {
         <div className="rounded-2xl bg-white p-4 ring-1 ring-slate-200 sm:p-5">
           <p className="mb-1 text-sm font-bold text-ink">Así queda tu correo</p>
           <PreviewRow label="Para" value={advisor.email ?? ''} copyLabel="Correo del asesor" />
-          <PreviewRow label="Copia" value={SEDE_EMAIL} copyLabel="Correo de la sede" />
+          <PreviewRow label="Copia" value={sedeEmail} copyLabel="Correo de la sede" />
           <PreviewRow label="Asunto" value={subjectLine} copyLabel="Asunto copiado">
             <span className="flex flex-wrap items-center gap-y-1 font-bold">
               {segments.map((seg, i) => (
@@ -402,12 +354,7 @@ function EmailBuilder() {
       <div className="mt-4 rounded-2xl bg-white p-4 ring-1 ring-slate-200 sm:p-5">
         <p className="mb-2 font-bold text-ink">Errores que debes evitar</p>
         <ul className="grid gap-2 text-sm text-slate-700 md:grid-cols-2">
-          {[
-            'Olvidar la copia a la sede.',
-            'Enviar fotos o varios archivos. Va un solo PDF, o el enlace si tu asesor trabaja así.',
-            'Cambiar el orden del asunto o del nombre del archivo.',
-            'Dejarlo para el último minuto, sobre todo en un TSP.',
-          ].map(text => (
+          {content.mistakes.map(text => (
             <li key={text} className="flex items-start gap-2">
               <X className="mt-0.5 h-4 w-4 shrink-0 text-red-600" aria-hidden="true" /> {text}
             </li>
@@ -428,29 +375,33 @@ function Ext({ href, children }: { href: string; children: ReactNode }) {
   );
 }
 
-const FAQ: { q: string; a: ReactNode }[] = [
-  { q: '¿Qué es el SDA y dónde veo los TSP?', a: <>Es el Subprograma de Diseño Académico de la UNA. Publica los planes de curso, los TP, los TSP y los modelos de respuesta. Aquí está su <Ext href={TSP_URL}>página de TSP</Ext>.</> },
-  { q: '¿La fecha de un TSP es para entregarlo?', a: <>No. En el cronograma esa fecha es la publicación. Desde ese momento corre el plazo, normalmente 24 horas. Este portal te muestra las dos fechas, pero el plazo exacto es el que indica el enunciado.</> },
-  { q: '¿Qué es la verificación?', a: <>Después de entregar, el asesor puede convocarte, en persona o por internet, para que expliques tu trabajo. Si te convoca y no vas, pierdes ese objetivo. Por eso conviene entender lo que entregas.</> },
-  { q: '¿Por qué 116 se entrega distinto?', a: <>El Ing. Danny Colmenares trabaja con su propia metodología, publicada en su blog. Los trabajos se hacen en herramientas en línea, como Google Docs, y se entrega el enlace compartido en vez de un PDF. Cada objetivo va en un correo aparte, con tu nombre, cédula, asignatura y objetivo.</> },
-  { q: '¿Qué significan U.C. y "requiere"?', a: <>U.C. son unidades de crédito: el peso de cada asignatura. "Requiere" es la prelación: la asignatura que debes aprobar antes de inscribir esta. Hay un máximo de U.C. por semestre: 22 en la 281 y 24 en la 280.</> },
-  { q: '¿Las carreras 281 y 280 ven lo mismo?', a: <>No todo. Comparten varias asignaturas, pero la 117 es del Semestre I en la 281 y del Semestre III en la 280, y la 107 Lógica solo está en la 280. En los trabajos de la 280, algunos los corrige un profesor de nivel central.</> },
-  { q: '¿Cómo sé si estoy inscrito?', a: <>Consulta el <Ext href={VALIDADOS_URL}>listado de alumnos validados</Ext>.</> },
-  { q: '¿Dónde consigo los libros y las guías?', a: <>En el <Ext href={MATERIAL_URL}>material instruccional</Ext>. Si quieres practicar, también hay <Ext href={EXAMENES_URL}>pruebas de otros semestres</Ext>.</> },
-  { q: '¿Cuándo atienden en la sede?', a: <>Viernes de 1 a 5 p. m. y sábados de 8 a. m. a 12 m.</> },
-  { q: '¿Este sitio es de la UNA?', a: <>No. Lo hacemos estudiantes para ayudarnos. Si algo no coincide con lo que dice tu asesor, vale lo que diga tu asesor.</> },
-];
+// Texto con enlaces escritos como [texto](https://...). Solo se convierten los enlaces https.
+export function RichText({ text }: { text: string }) {
+  const parts: ReactNode[] = [];
+  const re = /\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g;
+  let last = 0;
+  for (const match of text.matchAll(re)) {
+    const at = match.index ?? 0;
+    if (at > last) parts.push(text.slice(last, at));
+    parts.push(<Ext key={at} href={match[2]}>{match[1]}</Ext>);
+    last = at + match[0].length;
+  }
+  if (last < text.length) parts.push(text.slice(last));
+  return <>{parts}</>;
+}
 
 function Faq() {
+  const { content } = useContent();
   const [open, setOpen] = useState<number | null>(0);
+  if (content.faq.length === 0) return null;
   return (
     <section className="mb-10">
       <SectionHeading Icon={CircleHelp} title="Preguntas frecuentes" />
       <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
-        {FAQ.map((item, i) => {
+        {content.faq.map((item, i) => {
           const isOpen = open === i;
           return (
-            <li key={item.q}>
+            <li key={i}>
               <button
                 onClick={() => setOpen(isOpen ? null : i)}
                 aria-expanded={isOpen}
@@ -470,7 +421,7 @@ function Faq() {
                     transition={{ duration: 0.24, ease: EASE_OUT }}
                     className="overflow-hidden"
                   >
-                    <p className="max-w-3xl px-4 pb-4 text-sm leading-relaxed text-slate-700">{item.a}</p>
+                    <p className="max-w-3xl whitespace-pre-line px-4 pb-4 text-sm leading-relaxed text-slate-700"><RichText text={item.a} /></p>
                   </m.div>
                 )}
               </AnimatePresence>
