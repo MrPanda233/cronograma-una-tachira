@@ -1,6 +1,5 @@
 // Reloj de la cabecera y saludo animado al entrar al panel. Hora de Venezuela.
 import { useEffect, useState } from 'react';
-import { Sparkle } from 'lucide-react';
 
 const ZONE = 'America/Caracas';
 
@@ -46,7 +45,7 @@ export function Greeting({ name }: { name: string }) {
   return (
     <div className="mb-6">
       <h2 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
-        <Sparkle className="greet-spark h-7 w-7 shrink-0 fill-amber-400 text-amber-500 sm:h-8 sm:w-8" aria-hidden="true" />
+        <span className="greet-wave inline-block shrink-0 leading-none" style={{ fontFamily: '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif' }} aria-hidden="true">👋</span>
         <span className="sr-only">{words.join(' ')}</span>
         <span aria-hidden="true">
           {words.map((word, i) => (
