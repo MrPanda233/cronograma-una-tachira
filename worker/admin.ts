@@ -15,7 +15,7 @@ import {
   type AdminComment, type AdminCommentsPage, type AdminMe, type AdminStats, type AdminUser, type CommentFilter, type HistoryEntry, type LogEntry, type SessionInfo,
 } from '../shared/admin';
 import { ContentError, validateContent } from '../shared/content';
-import { sameText, sign } from './captcha';
+import { createChallenge, readToken, sameText, sign } from './captcha';
 import { loadContent, saveContent } from './content';
 import { adminNews } from './news';
 import { DAY, HOUR, MINUTE, countSince, fail, ipHashOf, isHttps, json, readJson, readSettings, sameOrigin, writeSettings, type Env } from './http';
@@ -204,12 +204,34 @@ export async function handleDoor(request: Request, env: Env, key: CryptoKey) {
 
 /* ---------------- Rutas sin sesión ---------------- */
 
+// Captcha propio en la entrada: 6 letras, un solo intento por imagen, y el fallo cuenta como intento fallido.
+async function adminCaptcha(env: Env, key: CryptoKey, data: Record<string, unknown> | null, ipHash: string) {
+  const token = data?.captcha;
+  const answer = data?.captchaAnswer;
+  if (typeof token !== 'string' || typeof answer !== 'string' || !answer.trim()) return 'Escribe las letras de la imagen.';
+  const read = await readToken(key, 'admin', token, answer);
+  if (!read || !read.expiresAt) return 'La imagen de seguridad no es válida. Usa la nueva.';
+  if (Date.now() > read.expiresAt) return 'La imagen de seguridad venció. Usa la nueva.';
+  const used = await env.DB
+    .prepare(`INSERT OR IGNORE INTO captcha_used (nonce, visitor, ok, expires_at) VALUES (?, ?, ?, ?)`)
+    .bind(`admin:${read.nonce}`, `admin:${ipHash}`, read.correct ? 1 : 0, read.expiresAt)
+    .run();
+  if (used.meta.changes === 0) return 'Esa imagen ya se usó. Usa la nueva.';
+  if (!read.correct) return 'Las letras no coinciden. Prueba con la nueva imagen.';
+  return null;
+}
+
 async function login(request: Request, env: Env, key: CryptoKey) {
   const ipHash = await ipHashOf(request, key);
   const blocked = await tooManyAttempts(env, ipHash);
   if (blocked) return fail(blocked, 429);
 
   const data = await readJson(request);
+  const captcha = await adminCaptcha(env, key, data, ipHash);
+  if (captcha) {
+    await recordAttempt(env, ipHash, 'captcha', false);
+    return fail(captcha, 403);
+  }
   const username = cleanUsername(data?.username);
   const password = typeof data?.password === 'string' ? data.password : '';
   const row = USERNAME_RE.test(username)
@@ -234,6 +256,11 @@ async function setup(request: Request, env: Env, key: CryptoKey) {
   if (blocked) return fail(blocked, 429);
 
   const data = await readJson(request);
+  const captcha = await adminCaptcha(env, key, data, ipHash);
+  if (captcha) {
+    await recordAttempt(env, ipHash, 'captcha', false);
+    return fail(captcha, 403);
+  }
   const code = typeof data?.code === 'string' ? data.code.trim() : '';
   const codeOk = sameText(await sign(key, `setup|${code}`), await sign(key, `setup|${env.ADMIN_SETUP_CODE}`));
   await recordAttempt(env, ipHash, 'setup', codeOk);
@@ -530,6 +557,7 @@ export async function handleAdmin(request: Request, env: Env, key: CryptoKey) {
     const me: AdminMe = { user: session?.user ?? null, hasAdmin: await hasAdmin(env), setupReady: setupReady(env) };
     return json(me);
   }
+  if (method === 'GET' && parts[0] === 'captcha' && parts.length === 1) return json(await createChallenge(key, 'admin'));
   if (method === 'POST' && parts[0] === 'login') return login(request, env, key);
   if (method === 'POST' && parts[0] === 'setup') return setup(request, env, key);
 

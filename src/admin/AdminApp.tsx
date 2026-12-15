@@ -8,6 +8,7 @@ import {
 import { PASSWORD_MIN, type AdminMe, type AdminUser } from '../../shared/admin';
 import { ContentError, validateContent, type SiteContent } from '../../shared/content';
 import { ApiError, api } from './api';
+import { Captcha, type CaptchaValue } from './Captcha';
 import { Button, DraftContext, Text, type DraftApi } from './ui';
 
 const Overview = lazy(() => import('./sections/Overview'));
@@ -69,6 +70,8 @@ function FormError({ message }: { message: string }) {
 function Login({ onIn, onForgot }: { onIn: (user: AdminUser) => void; onForgot: () => void }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [captcha, setCaptcha] = useState<CaptchaValue | null>(null);
+  const [round, setRound] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const submit = async (e: FormEvent) => {
@@ -76,11 +79,12 @@ function Login({ onIn, onForgot }: { onIn: (user: AdminUser) => void; onForgot: 
     setBusy(true);
     setError('');
     try {
-      const { user } = await api<{ user: AdminUser }>('login', { method: 'POST', body: { username: username.trim(), password } });
+      const { user } = await api<{ user: AdminUser }>('login', { method: 'POST', body: { username: username.trim(), password, ...captcha } });
       onIn(user);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo entrar.');
       setPassword('');
+      setRound(r => r + 1);
     } finally {
       setBusy(false);
     }
@@ -90,21 +94,24 @@ function Login({ onIn, onForgot }: { onIn: (user: AdminUser) => void; onForgot: 
       <form onSubmit={submit} className="space-y-4">
         <Text label="Usuario" value={username} onChange={setUsername} autoComplete="username" maxLength={32} />
         <Text label="Contraseña" type="password" value={password} onChange={setPassword} autoComplete="current-password" maxLength={200} />
+        <Captcha round={round} onChange={setCaptcha} />
         <FormError message={error} />
-        <Button type="submit" tone="primary" busy={busy} className="w-full" disabled={!username || !password}>Entrar</Button>
+        <Button type="submit" tone="primary" busy={busy} className="w-full" disabled={!username || !password || !captcha}>Entrar</Button>
       </form>
-      <button type="button" onClick={onForgot} className="mt-3 min-h-11 text-sm font-bold text-brand-700 hover:underline">¿Olvidaste la contraseña?</button>
+      <button type="button" onClick={onForgot} className="mt-3 min-h-11 text-sm font-bold text-brand-700 hover:underline">Crear una cuenta o recuperar el acceso</button>
     </AuthShell>
   );
 }
 
 function Setup({ me, onIn, onBack }: { me: AdminMe; onIn: (user: AdminUser) => void; onBack?: () => void }) {
   const [form, setForm] = useState({ code: '', name: '', username: '', password: '', repeat: '' });
+  const [captcha, setCaptcha] = useState<CaptchaValue | null>(null);
+  const [round, setRound] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const set = (key: keyof typeof form) => (value: string) => setForm(f => ({ ...f, [key]: value }));
   const recovering = me.hasAdmin;
-  const title = recovering ? 'Recuperar el acceso' : 'Crear el administrador';
+  const title = recovering ? 'Crear cuenta o recuperar acceso' : 'Crear el administrador';
 
   if (!me.setupReady) {
     return (
@@ -132,10 +139,11 @@ function Setup({ me, onIn, onBack }: { me: AdminMe; onIn: (user: AdminUser) => v
     setBusy(true);
     setError('');
     try {
-      const { user } = await api<{ user: AdminUser }>('setup', { method: 'POST', body: { code: form.code, name: form.name, username: form.username, password: form.password } });
+      const { user } = await api<{ user: AdminUser }>('setup', { method: 'POST', body: { code: form.code, name: form.name, username: form.username, password: form.password, ...captcha } });
       onIn(user);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo guardar.');
+      setRound(r => r + 1);
     } finally {
       setBusy(false);
     }
@@ -146,17 +154,18 @@ function Setup({ me, onIn, onBack }: { me: AdminMe; onIn: (user: AdminUser) => v
       <form onSubmit={submit} className="space-y-4">
         <p className="text-sm leading-relaxed text-slate-600">
           {recovering
-            ? 'Escribe el código de instalación, tu usuario y una contraseña nueva. Se cerrarán todas las sesiones abiertas.'
+            ? 'Con el código de instalación puedes crear una cuenta nueva (elige un usuario que no exista) o ponerle contraseña nueva a la tuya (escribe tu mismo usuario; se cierran sus sesiones abiertas).'
             : 'Esta cuenta podrá editar todo el sitio y moderar los comentarios.'}
         </p>
         <Text label="Código de instalación" type="password" value={form.code} onChange={set('code')} autoComplete="off" maxLength={200} />
-        <Text label="Nombre" value={form.name} onChange={set('name')} placeholder="Orlando" maxLength={60} />
-        <Text label="Usuario" value={form.username} onChange={v => set('username')(v.toLowerCase().replace(/\s/g, ''))} autoComplete="username" placeholder="orlando" maxLength={32} hint="Minúsculas, números, punto o guion." />
+        <Text label="Nombre" value={form.name} onChange={set('name')} placeholder="Tu nombre" maxLength={60} />
+        <Text label="Usuario" value={form.username} onChange={v => set('username')(v.toLowerCase().replace(/\s/g, ''))} autoComplete="username" placeholder="admin" maxLength={32} hint="Minúsculas, números, punto o guion." />
         <Text label="Contraseña" type="password" value={form.password} onChange={set('password')} autoComplete="new-password" maxLength={200} hint={`Al menos ${PASSWORD_MIN} caracteres. Mejor una frase que solo tú recuerdes.`} />
         <Text label="Repite la contraseña" type="password" value={form.repeat} onChange={set('repeat')} autoComplete="new-password" maxLength={200} />
+        <Captcha round={round} onChange={setCaptcha} />
         <FormError message={error} />
-        <Button type="submit" tone="primary" busy={busy} className="w-full" disabled={!form.code || !form.username || !form.password || !form.name}>
-          {recovering ? 'Guardar contraseña nueva' : 'Crear y entrar'}
+        <Button type="submit" tone="primary" busy={busy} className="w-full" disabled={!form.code || !form.username || !form.password || !form.name || !captcha}>
+          {recovering ? 'Guardar y entrar' : 'Crear y entrar'}
         </Button>
       </form>
       {onBack && <Button tone="ghost" className="mt-3" onClick={onBack}>Volver</Button>}

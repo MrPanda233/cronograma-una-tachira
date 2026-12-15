@@ -17,6 +17,7 @@ export const DEFAULT_CONTENT: SiteContent = {
     "disclaimer": "No pertenece a la Universidad Nacional Abierta ni al Centro Local Táchira. Confirma fechas e instrucciones con tu asesor.",
     "sedeName": "Jefatura de Unidad Académica, Centro Local Táchira",
     "sedeEmail": "sacademicacltachira@gmail.com",
+    "showPast": true,
     "footer": "Iremos sumando más carreras."
   },
   "colors": {

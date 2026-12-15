@@ -153,7 +153,7 @@ export default function App() {
         <span className="lg:hidden">{tab.short}</span>
         <span className="hidden lg:inline">{tab.label}</span>
         {tab.id === 'novedades' && news.unread > 0 && !active && (
-          <span className="ml-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-[0.6875rem] font-bold tabular-nums text-white">
+          <span key={news.unread} className="news-badge ml-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-[0.6875rem] font-bold tabular-nums text-white">
             {news.unread > 9 ? '9+' : news.unread}<span className="sr-only"> {news.unread === 1 ? 'aviso nuevo' : 'avisos nuevos'}</span>
           </span>
         )}

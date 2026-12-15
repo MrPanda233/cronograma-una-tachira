@@ -1,5 +1,4 @@
-// Pestaña Novedades: avisos del administrador, al estilo de un canal de WhatsApp.
-// Solo el administrador publica; aquí solo se leen.
+// Pestaña Novedades: avisos al estilo de un canal de WhatsApp. Aquí solo se leen.
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { ChevronLeft, ChevronRight, Megaphone, Pin, Play, RefreshCw, X } from 'lucide-react';
 import { newsImageUrl, parseNews, videoLink, type NewsImage, type NewsPage, type NewsPost } from '../../shared/news';
@@ -272,7 +271,7 @@ export function News({ news, today }: { news: NewsState; today: string }) {
         </span>
         <div className="min-w-0">
           <h2 id="novedades-titulo" className="text-lg font-extrabold tracking-tight text-ink">Novedades</h2>
-          <p className="text-sm text-slate-600">Avisos del Centro Local. Aquí solo publica el administrador; lo más reciente va primero.</p>
+          <p className="text-sm text-slate-600">Avisos y novedades para los estudiantes. Lo más reciente va primero.</p>
         </div>
       </div>
 

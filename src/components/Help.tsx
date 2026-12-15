@@ -275,14 +275,14 @@ function EmailBuilder() {
             </select>
           </Field>
           <Field label="Tu nombre">
-            <input value={name} onChange={e => setName(e.target.value)} autoComplete="off" placeholder="María Pérez" className={inputClass} />
+            <input value={name} onChange={e => setName(e.target.value)} autoComplete="off" placeholder="María Pérez" maxLength={80} className={inputClass} />
           </Field>
           <Field label="Tu cédula" hint="Solo números, sin puntos.">
-            <input value={cedula} onChange={e => setCedula(e.target.value)} inputMode="numeric" autoComplete="off" placeholder="12345678" className={inputClass} />
+            <input value={cedula} onChange={e => setCedula(e.target.value)} inputMode="numeric" autoComplete="off" placeholder="12345678" maxLength={12} className={inputClass} />
           </Field>
           {byLink && (
             <Field label="Enlace de tu trabajo" hint="Comparte el documento para que el asesor pueda abrirlo y pega aquí el enlace.">
-              <input value={link} onChange={e => setLink(e.target.value)} inputMode="url" autoComplete="off" placeholder="https://docs.google.com/..." className={inputClass} />
+              <input value={link} onChange={e => setLink(e.target.value)} inputMode="url" autoComplete="off" placeholder="https://docs.google.com/..." maxLength={500} className={inputClass} />
             </Field>
           )}
         </div>

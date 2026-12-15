@@ -187,6 +187,7 @@ function Captcha({ onPass, resetKey, inputId }: { onPass: (pass: string | null) 
               id={inputId}
               value={value}
               onChange={e => change(e.target.value)}
+              maxLength={8}
               readOnly={checking || status === 'loading'}
               aria-invalid={Boolean(message)}
               inputMode={challenge?.kind === 'math' ? 'numeric' : 'text'}

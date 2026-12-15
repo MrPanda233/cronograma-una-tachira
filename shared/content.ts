@@ -65,6 +65,7 @@ export interface Evaluation {
   description: string;
   date: string; // YYYY-MM-DD. En un TSP es el día en que el SDA lo publica.
   careers: string[];
+  hidden?: boolean; // oculta en el sitio, sin borrarla
 }
 
 export interface LinkItem {
@@ -114,6 +115,7 @@ export interface SiteContent {
     sedeName: string;
     sedeEmail: string;
     footer: string;
+    showPast: boolean; // lista "Ver entregas pasadas" en el sitio
   };
   colors: Record<string, ColorName>;
   careers: Career[];
@@ -353,6 +355,7 @@ function evaluation(value: unknown, path: string): Evaluation {
     description: text(o.description, `${path} descripción`, 200),
     date: date(o.date, `${path} fecha`) as string,
     careers: list(o.careers, `${path} carreras`, 30, (v, p) => text(v, p, 10), 1),
+    ...(o.hidden === true ? { hidden: true } : {}),
   };
 }
 
@@ -432,6 +435,7 @@ export function validateContent(value: unknown): SiteContent {
       sedeName: text(site.sedeName, 'Nombre de la sede', 80),
       sedeEmail: email(site.sedeEmail, 'Correo de la sede') as string,
       footer: text(site.footer, 'Texto del pie', 200, { multiline: true }),
+      showPast: site.showPast !== false,
     },
     colors: {},
     careers: list(o.careers, 'Carreras', 30, career, 1),

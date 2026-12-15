@@ -48,6 +48,7 @@ const LIMITS = {
   reactions: { max: 40, window: 10 * MINUTE },
   reportsDay: { max: 15, window: DAY },
   captchaFailures: { max: 8, window: 10 * MINUTE },
+  captchaFailuresIp: { max: 30, window: 10 * MINUTE }, // por red: borrar la cookie no da intentos nuevos
   identityMemory: { window: 7 * DAY },
 };
 
@@ -117,8 +118,10 @@ async function solveCaptcha(request: Request, visitor: Visitor, key: CryptoKey, 
   const now = Date.now();
   const failures = await countSince(env, `SELECT COUNT(*) AS n FROM captcha_used WHERE visitor = ? AND ok = 0 AND expires_at > ?`, visitor.device, now);
   if (failures >= LIMITS.captchaFailures.max) return retry('Demasiados intentos. Espera unos minutos.', 429);
+  const ipFailures = await countSince(env, `SELECT COUNT(*) AS n FROM captcha_used WHERE visitor = ? AND ok = 0 AND expires_at > ?`, `ip:${visitor.ipHash}`, now);
+  if (ipFailures >= LIMITS.captchaFailuresIp.max) return retry('Demasiados intentos desde esta red. Espera unos minutos.', 429);
 
-  const read = await readToken(key, token, answer);
+  const read = await readToken(key, 'comentario', token, answer);
   if (!read || !read.expiresAt) return retry('El captcha no es válido. Prueba con otro.');
   if (now > read.expiresAt) return retry('El captcha venció. Prueba con otro.');
 
@@ -127,7 +130,13 @@ async function solveCaptcha(request: Request, visitor: Visitor, key: CryptoKey, 
     .bind(read.nonce, visitor.device, read.correct ? 1 : 0, read.expiresAt)
     .run();
   if (used.meta.changes === 0) return retry('Ese captcha ya se usó. Prueba con otro.');
-  if (!read.correct) return retry('Incorrecto. Prueba con este otro.');
+  if (!read.correct) {
+    await env.DB
+      .prepare(`INSERT OR IGNORE INTO captcha_used (nonce, visitor, ok, expires_at) VALUES (?, ?, 0, ?)`)
+      .bind(`${read.nonce}:ip`, `ip:${visitor.ipHash}`, read.expiresAt)
+      .run();
+    return retry('Incorrecto. Prueba con este otro.');
+  }
 
   await env.DB.prepare(`DELETE FROM captcha_used WHERE expires_at < ?`).bind(now).run();
   return json({ pass: await issuePass(key) });
@@ -387,7 +396,7 @@ async function route(request: Request, url: URL, visitor: Visitor, key: CryptoKe
   const settings = await readSettings(env);
 
   if (method === 'GET' && parts.length === 2) return json(await listComments(url, visitor, settings, env));
-  if (method === 'GET' && parts[2] === 'captcha' && parts.length === 3) return json(await createChallenge(key));
+  if (method === 'GET' && parts[2] === 'captcha' && parts.length === 3) return json(await createChallenge(key, 'comentario'));
   if (method !== 'POST' && method !== 'PATCH' && method !== 'DELETE') return fail('Método no permitido.', 405);
 
   if (!sameOrigin(request)) return fail('Origen no permitido.', 403);

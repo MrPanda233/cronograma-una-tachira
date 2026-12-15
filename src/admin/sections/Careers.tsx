@@ -4,7 +4,7 @@ import { ChevronDown, ExternalLink, Pencil, Plus } from 'lucide-react';
 import { CAREER_ICONS, COLOR_NAMES, driveId, planViewUrl, type Career, type SiteContent, type Subject } from '../../../shared/content';
 import { COLOR_CLASSES } from '../../lib/colors';
 import { CAREER_ICON, careerIcon } from '../../lib/icons';
-import { Badge, Button, Check, DeleteButton, Empty, LongText, MoveButtons, NumberField, Panel, SectionTitle, Select, Text, move, useDraft } from '../ui';
+import { Badge, Button, Check, DeleteButton, Empty, LongText, MoveButtons, NumberField, Panel, SectionTitle, Segmented, Select, Text, move, useDraft } from '../ui';
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV'];
 
@@ -308,24 +308,14 @@ export default function Careers() {
         description="Lo que se ve en el menú Carreras: pensum por semestre, asesores, planes de curso y notas."
         actions={<Button tone="primary" Icon={Plus} onClick={addCareer}>Agregar carrera</Button>}
       />
-      <div role="tablist" aria-label="Carrera a editar" className="mb-5 flex flex-wrap gap-2">
-        {draft.careers.map((c, i) => {
-          const Icon = careerIcon(c.icon);
-          const active = i === index;
-          return (
-            <button
-              key={i}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setSelected(i)}
-              className={`inline-flex min-h-11 items-center gap-2 rounded-xl px-3.5 text-sm font-bold transition-colors ${active ? 'bg-brand-700 text-white' : 'bg-white text-slate-700 ring-1 ring-inset ring-slate-200 hover:ring-blue-300'}`}
-            >
-              <Icon className="h-4 w-4" aria-hidden="true" /> {c.short || 'Sin nombre'} <span className={`tabular-nums ${active ? 'text-blue-100' : 'text-slate-500'}`}>{c.id}</span>
-            </button>
-          );
-        })}
-      </div>
+      <Segmented
+        tabs
+        label="Carrera a editar"
+        className="mb-5"
+        value={index}
+        onChange={setSelected}
+        options={draft.careers.map((c, i) => ({ id: i, label: c.short || 'Sin nombre', count: c.id, Icon: careerIcon(c.icon) }))}
+      />
       <CareerEditor key={`${index}-${draft.careers.length}`} index={index} />
     </>
   );

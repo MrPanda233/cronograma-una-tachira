@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { EyeOff, Flag, RefreshCw, RotateCcw, Trash2 } from 'lucide-react';
 import type { AdminComment, AdminCommentsPage, AdminSettings, CommentFilter } from '../../../shared/admin';
 import { api, dateTime } from '../api';
-import { Badge, Button, Check, Empty, NumberField, Panel, SectionTitle, useDraft } from '../ui';
+import { Badge, Button, Check, Empty, NumberField, Panel, SectionTitle, Segmented, useDraft } from '../ui';
 
 const FILTERS: { id: CommentFilter; label: string }[] = [
   { id: 'reportados', label: 'Con reportes' },
@@ -102,19 +102,13 @@ export default function Comments({ onError }: { onError: (err: unknown) => void 
       <div className="space-y-5">
         <Settings onError={onError} />
         <Panel>
-          <div className="mb-4 flex flex-wrap gap-1.5" role="group" aria-label="Filtrar comentarios">
-            {FILTERS.map(f => (
-              <button
-                key={f.id}
-                type="button"
-                aria-pressed={filter === f.id}
-                onClick={() => setFilter(f.id)}
-                className={`inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-bold ${filter === f.id ? 'bg-brand-700 text-white' : 'bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:ring-blue-300'}`}
-              >
-                {f.label} <span className={`tabular-nums ${filter === f.id ? 'text-blue-100' : 'text-slate-500'}`}>{page?.counts[f.id] ?? ''}</span>
-              </button>
-            ))}
-          </div>
+          <Segmented
+            label="Filtrar comentarios"
+            className="mb-4"
+            value={filter}
+            onChange={setFilter}
+            options={FILTERS.map(f => ({ id: f.id, label: f.label, count: page?.counts[f.id] ?? '' }))}
+          />
 
           {!page ? (
             <div className="space-y-2">{[0, 1, 2].map(i => <div key={i} className="h-20 animate-pulse rounded-xl bg-slate-100" />)}</div>

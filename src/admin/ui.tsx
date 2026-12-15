@@ -1,6 +1,6 @@
 // Piezas del panel: campos, botones, listas ordenables y confirmaciones en línea.
 import { createContext, useContext, useId, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, Loader2, Trash2, type LucideIcon } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronDown, Loader2, Trash2, type LucideIcon } from 'lucide-react';
 import type { SiteContent } from '../../shared/content';
 
 /* ---------- Borrador compartido por todas las secciones ---------- */
@@ -213,14 +213,60 @@ export function Select({ label, value, onChange, options, hint, className, place
   return (
     <Field label={label} hint={hint} className={className}>
       {id => (
-        <select id={id} value={value} onChange={e => onChange(e.target.value)} className={`${inputClass} pr-8`}>
-          {placeholder !== undefined && <option value="">{placeholder}</option>}
-          {groups.length > 1 || groups[0]
-            ? groups.map(g => <optgroup key={g} label={g}>{render(options.filter(o => (o.group ?? '') === g))}</optgroup>)
-            : render(options)}
-        </select>
+        <span className="relative block">
+          <select id={id} value={value} onChange={e => onChange(e.target.value)} className={selectClass}>
+            {placeholder !== undefined && <option value="">{placeholder}</option>}
+            {groups.length > 1 || groups[0]
+              ? groups.map(g => <optgroup key={g} label={g}>{render(options.filter(o => (o.group ?? '') === g))}</optgroup>)
+              : render(options)}
+          </select>
+          <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" aria-hidden="true" />
+        </span>
       )}
     </Field>
+  );
+}
+
+/* ---------- Selectores ----------
+   Todos los selectores del panel salen de aquí: listas desplegables (Select, arriba) y botones
+   de opción (Segmented). Cambiar el estilo en este bloque lo cambia en todo el panel. */
+
+export const selectClass = `${inputClass} cursor-pointer appearance-none truncate pr-9 font-bold`;
+
+const SEGMENT_BASE = 'inline-flex min-h-11 items-center gap-2 rounded-xl px-3.5 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2';
+const SEGMENT_ON = 'bg-brand-700 text-white shadow-sm';
+const SEGMENT_OFF = 'bg-white text-slate-700 ring-1 ring-inset ring-slate-200 hover:text-brand-800 hover:ring-blue-300';
+
+export type SegmentOption<T extends string | number> = { id: T; label: ReactNode; count?: ReactNode; Icon?: LucideIcon };
+
+// Botones de opción: elegir carrera, filtrar una lista, etc. `tabs` cuando cambia lo que se edita debajo.
+export function Segmented<T extends string | number>({ label, value, options, onChange, tabs = false, className = '' }: {
+  label: string;
+  value: T;
+  options: SegmentOption<NoInfer<T>>[];
+  onChange: (id: NoInfer<T>) => void;
+  tabs?: boolean;
+  className?: string;
+}) {
+  return (
+    <div role={tabs ? 'tablist' : 'group'} aria-label={label} className={`flex flex-wrap gap-2 ${className}`}>
+      {options.map(o => {
+        const on = o.id === value;
+        return (
+          <button
+            key={String(o.id)}
+            type="button"
+            {...(tabs ? { role: 'tab', 'aria-selected': on } : { 'aria-pressed': on })}
+            onClick={() => onChange(o.id)}
+            className={`${SEGMENT_BASE} ${on ? SEGMENT_ON : SEGMENT_OFF}`}
+          >
+            {o.Icon && <o.Icon className="h-4 w-4 shrink-0" aria-hidden="true" />}
+            <span className="truncate">{o.label}</span>
+            {o.count !== undefined && o.count !== '' && <span className={`tabular-nums ${on ? 'text-blue-100' : 'text-slate-500'}`}>{o.count}</span>}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 

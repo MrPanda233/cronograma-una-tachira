@@ -32,7 +32,8 @@ export interface ContentApi {
 
 export function buildApi(content: SiteContent): ContentApi {
   const tspDays = Math.ceil(content.lapso.tspHours / 24);
-  const evaluations = content.evaluations.map((e): EvalView => {
+  // Las entregas ocultas no salen en el sitio, pero cuentan como fechas cargadas.
+  const evaluations = content.evaluations.filter(e => !e.hidden).map((e): EvalView => {
     const subject = findSubject(content, e.code, e.careers);
     const advisor = findPerson(content.advisors, subject?.advisor);
     return {

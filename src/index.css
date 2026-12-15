@@ -104,3 +104,16 @@ button:not(:disabled):active {
     animation: admin-toast 0.2s cubic-bezier(0.22, 1, 0.36, 1);
   }
 }
+
+/* Contador de novedades sin ver: entra con un pequeño rebote; cambia de número con un pulso corto. */
+@keyframes news-badge {
+  0% { opacity: 0; transform: scale(0.5); }
+  60% { opacity: 1; transform: scale(1.15); }
+  100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .news-badge {
+    animation: news-badge 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}

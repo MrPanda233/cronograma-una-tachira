@@ -184,7 +184,7 @@ export function ScheduleList({ career, today }: { career: Filter; today: string 
       ))}
 
       {/* ENTREGAS PASADAS */}
-      {past.length > 0 && <div className="mb-10 w-full">
+      {past.length > 0 && content.site.showPast !== false && <div className="mb-10 w-full">
         <button
           onClick={() => setShowPast(v => !v)}
           aria-expanded={showPast}

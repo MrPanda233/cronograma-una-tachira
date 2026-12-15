@@ -1,9 +1,9 @@
 // Entregas del cronograma: TP, TSP y objetivos, con su fecha y las carreras a las que aplican.
 import { useMemo, useState } from 'react';
-import { Copy, Pencil, Plus } from 'lucide-react';
+import { Copy, Eye, EyeOff, Pencil, Plus, Trash2 } from 'lucide-react';
 import { EVAL_KINDS, EVAL_KIND_LABEL, activeSubjects, isoWeek, type EvalKind, type Evaluation, type SiteContent } from '../../../shared/content';
 import { addDays, formatDate, getCaracasDateKey } from '../../lib/dates';
-import { Badge, Button, Check, DeleteButton, Empty, Panel, SectionTitle, Select, Text, useDraft } from '../ui';
+import { Badge, Button, Check, DeleteButton, Empty, Panel, SectionTitle, Segmented, Select, Text, useDraft } from '../ui';
 
 // Asignaturas del semestre en curso de todas las carreras, sin repetir códigos.
 function subjectOptions(d: SiteContent) {
@@ -72,7 +72,65 @@ function EvaluationForm({ evaluation }: { evaluation: Evaluation }) {
           ))}
         </div>
       </fieldset>
+      <div className="sm:col-span-6">
+        <Check
+          label="Ocultar en el sitio"
+          hint="No sale en el cronograma ni en su carrera, pero no se borra. Sirve para guardar una entrega sin mostrarla."
+          checked={Boolean(evaluation.hidden)}
+          onChange={v => set(e => { if (v) e.hidden = true; else delete e.hidden; })}
+        />
+      </div>
     </div>
+  );
+}
+
+function IconToggle({ hidden, onToggle }: { hidden: boolean; onToggle: () => void }) {
+  const Icon = hidden ? EyeOff : Eye;
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-pressed={hidden}
+      aria-label={hidden ? 'Mostrar en el sitio' : 'Ocultar en el sitio'}
+      title={hidden ? 'Oculta: tócala para mostrarla' : 'Visible: tócala para ocultarla'}
+      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg hover:bg-slate-100 ${hidden ? 'text-amber-700' : 'text-slate-500'}`}
+    >
+      <Icon className="h-4 w-4" aria-hidden="true" />
+    </button>
+  );
+}
+
+// Entregas pasadas: mostrarlas o no en el sitio, y borrarlas todas de una vez.
+function PastControls() {
+  const { draft, update } = useDraft();
+  const [asking, setAsking] = useState(false);
+  const today = getCaracasDateKey(new Date());
+  const tspDays = Math.ceil(draft.lapso.tspHours / 24);
+  const isPast = (e: Evaluation) => Boolean(e.date) && (e.kind === 'TSP' ? addDays(e.date, tspDays) : e.date) < today;
+  const past = draft.evaluations.filter(isPast);
+  return (
+    <Panel className="mb-4" title="Entregas pasadas" description="Las que ya vencieron. En el sitio salen al final, en la lista plegable &quot;Ver entregas pasadas&quot;.">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <Check
+          label="Mostrar la lista de entregas pasadas en el sitio"
+          hint="Si la apagas, los estudiantes solo ven lo que viene."
+          checked={draft.site.showPast !== false}
+          onChange={v => update(d => { d.site.showPast = v; })}
+        />
+        {asking ? (
+          <span className="inline-flex flex-wrap items-center gap-1.5 rounded-xl bg-red-50 px-2 py-1 ring-1 ring-inset ring-red-200">
+            <span className="text-xs font-bold text-red-900">¿Borrar las {past.length} entregas pasadas?</span>
+            <Button small tone="danger" onClick={() => { update(d => { d.evaluations = d.evaluations.filter(e => !isPast(e)); }); setAsking(false); }}>Sí, borrar</Button>
+            <Button small tone="ghost" onClick={() => setAsking(false)}>Cancelar</Button>
+          </span>
+        ) : (
+          <Button Icon={Trash2} tone="ghost" className="text-red-700 hover:bg-red-50" disabled={past.length === 0} onClick={() => setAsking(true)}>
+            {past.length ? `Borrar las ${past.length} pasadas` : 'No hay pasadas'}
+          </Button>
+        )}
+      </div>
+      <p className="mt-2 text-xs text-slate-500">Nada se aplica hasta que toques Guardar cambios. Si te equivocas, en Historial puedes volver atrás.</p>
+    </Panel>
   );
 }
 
@@ -115,21 +173,16 @@ export default function Schedule() {
         actions={<Button tone="primary" Icon={Plus} onClick={add}>Agregar entrega</Button>}
       />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar por carrera">
-          {[{ id: 'todas', label: 'Todas' }, ...draft.careers.map(c => ({ id: c.id, label: c.id }))].map(o => (
-            <button
-              key={o.id}
-              type="button"
-              aria-pressed={career === o.id}
-              onClick={() => setCareer(o.id)}
-              className={`min-h-10 rounded-lg px-3 text-sm font-bold ${career === o.id ? 'bg-brand-700 text-white' : 'bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:ring-blue-300'}`}
-            >
-              {o.label}
-            </button>
-          ))}
-        </div>
-        <Check label={`Mostrar pasadas (${pastCount})`} checked={showPast} onChange={setShowPast} />
+        <Segmented
+          label="Filtrar por carrera"
+          value={career}
+          onChange={setCareer}
+          options={[{ id: 'todas', label: 'Todas' }, ...draft.careers.map(c => ({ id: c.id, label: c.short || c.id, count: c.id }))]}
+        />
+        <Check label={`Ver pasadas aquí (${pastCount})`} checked={showPast} onChange={setShowPast} />
       </div>
+
+      <PastControls />
 
       <Panel>
         {list.length === 0 ? (
@@ -151,12 +204,14 @@ export default function Schedule() {
                           <Badge tone={KIND_TONE[e.kind]}>{e.kind}</Badge>
                           <span className="text-sm font-bold text-ink">{e.code} {e.evalType || 'sin nombre'}</span>
                           <span className="text-xs tabular-nums text-slate-500">{e.careers.join(', ')}</span>
+                          {e.hidden && <Badge tone="amber">Oculta</Badge>}
                         </span>
                         <span className="block truncate text-xs text-slate-600">{e.description || 'Sin descripción'}</span>
                       </span>
                     </button>
                     <span className="hidden sm:inline-flex"><Button small tone="ghost" Icon={Pencil} onClick={() => setEditing(isOpen ? null : e.id)}>{isOpen ? 'Cerrar' : 'Editar'}</Button></span>
                     <span className="hidden sm:inline-flex"><Button small tone="ghost" Icon={Copy} onClick={() => duplicate(e)}>Duplicar</Button></span>
+                    <IconToggle hidden={Boolean(e.hidden)} onToggle={() => update(d => { const t = d.evaluations.find(x => x.id === e.id); if (t) { if (t.hidden) delete t.hidden; else t.hidden = true; } })} />
                     <DeleteButton what={`${e.code} ${e.evalType}`.trim()} onConfirm={() => { update(d => { d.evaluations = d.evaluations.filter(x => x.id !== e.id); }); setEditing(null); }} />
                   </div>
                   {isOpen && <EvaluationForm evaluation={e} />}
