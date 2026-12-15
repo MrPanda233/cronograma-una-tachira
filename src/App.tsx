@@ -1,4 +1,5 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazyPage } from './lib/lazy';
 import { AnimatePresence, LazyMotion, MotionConfig, m } from 'motion/react';
 import {
   BookOpen, CalendarClock, CalendarDays, Check, CircleHelp, Clock, GraduationCap, Info, Mail, Megaphone, MessagesSquare, Users,
@@ -44,8 +45,8 @@ const listFormat = new Intl.ListFormat('es', { style: 'long', type: 'conjunction
 const loadMotionFeatures = () => import('./motion-features').then(mod => mod.default);
 
 // Secciones grandes: se descargan solo cuando alguien las abre.
-const Help = lazy(() => import('./components/Help').then(mod => ({ default: mod.Help })));
-const Comments = lazy(() => import('./components/Comments').then(mod => ({ default: mod.Comments })));
+const Help = lazyPage(() => import('./components/Help').then(mod => ({ default: mod.Help })));
+const Comments = lazyPage(() => import('./components/Comments').then(mod => ({ default: mod.Comments })));
 
 // Reloj aislado: se actualiza cada segundo sin volver a dibujar toda la página.
 function LiveClock() {

@@ -117,3 +117,30 @@ button:not(:disabled):active {
     animation: news-badge 0.32s cubic-bezier(0.22, 1, 0.36, 1);
   }
 }
+
+/* Saludo del panel: las palabras aparecen una a una, de borroso a nítido, y la chispa gira al entrar. */
+@keyframes greet-word {
+  from { opacity: 0; transform: translateY(6px); filter: blur(6px); }
+  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+@keyframes greet-spark {
+  0% { opacity: 0; transform: rotate(-120deg) scale(0.3); }
+  70% { opacity: 1; transform: rotate(12deg) scale(1.08); }
+  100% { transform: rotate(0deg) scale(1); }
+}
+@keyframes greet-sub {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+/* Calendario de los campos de fecha. */
+@keyframes date-pop {
+  from { opacity: 0; transform: translateY(-4px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .greet-word { animation: greet-word 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  .greet-spark { animation: greet-spark 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  .greet-sub { animation: greet-sub 0.4s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  .date-pop { animation: date-pop 0.16s cubic-bezier(0.22, 1, 0.36, 1); transform-origin: top left; }
+}

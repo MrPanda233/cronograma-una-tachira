@@ -1,3 +1,4 @@
+import { DateField } from '../DateField';
 import { LongText, NumberField, Panel, SectionTitle, Text, useDraft } from '../ui';
 
 export default function General() {
@@ -10,7 +11,7 @@ export default function General() {
         <Panel title="Lapso" description="Al empezar un lapso nuevo cambia el código aquí y el semestre en curso de cada carrera.">
           <div className="grid gap-4 sm:grid-cols-3">
             <Text label="Lapso en curso" value={lapso.id} onChange={v => update(d => { d.lapso.id = v; })} placeholder="2026-2" maxLength={6} hint="Forma 2026-2." />
-            <Text label="Último día del lapso" type="date" value={lapso.end ?? ''} onChange={v => update(d => { d.lapso.end = v || null; })} hint="Déjalo vacío si aún no se sabe." />
+            <DateField label="Último día del lapso" clearable value={lapso.end} onChange={v => update(d => { d.lapso.end = v || null; })} hint="Déjalo vacío si aún no se sabe." />
             <NumberField label="Horas para entregar un TSP" value={lapso.tspHours} min={1} max={720} onChange={v => update(d => { d.lapso.tspHours = v; })} hint="Desde que el SDA lo publica." />
           </div>
         </Panel>

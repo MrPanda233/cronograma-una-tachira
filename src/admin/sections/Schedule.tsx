@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Copy, Eye, EyeOff, Pencil, Plus, Trash2 } from 'lucide-react';
 import { EVAL_KINDS, EVAL_KIND_LABEL, activeSubjects, isoWeek, type EvalKind, type Evaluation, type SiteContent } from '../../../shared/content';
 import { addDays, formatDate, getCaracasDateKey } from '../../lib/dates';
+import { DateField } from '../DateField';
 import { Badge, Button, Check, DeleteButton, Empty, Panel, SectionTitle, Segmented, Select, Text, useDraft } from '../ui';
 
 // Asignaturas del semestre en curso de todas las carreras, sin repetir códigos.
@@ -51,9 +52,8 @@ function EvaluationForm({ evaluation }: { evaluation: Evaluation }) {
       />
       <Text label="Evaluación" className="sm:col-span-2" value={evaluation.evalType} onChange={v => set(e => { e.evalType = v; })} placeholder="TP1, TSP2, Obj I.3" maxLength={30} />
       <Text label="Descripción" className="sm:col-span-4" value={evaluation.description} onChange={v => set(e => { e.description = v; })} maxLength={200} />
-      <Text
+      <DateField
         label={evaluation.kind === 'TSP' ? 'Fecha en que el SDA lo publica' : 'Fecha límite de entrega'}
-        type="date"
         className="sm:col-span-2"
         value={evaluation.date}
         onChange={v => set(e => { e.date = v; })}

@@ -4,9 +4,10 @@ import type { AdminStats } from '../../../shared/admin';
 import { activeSubjects } from '../../../shared/content';
 import { api, relative } from '../api';
 import type { SectionId } from '../AdminApp';
-import { Panel, SectionTitle, useDraft } from '../ui';
+import { Greeting } from '../Greeting';
+import { Panel, useDraft } from '../ui';
 
-export default function Overview({ go, onError, dirty }: { go: (id: SectionId) => void; onError: (err: unknown) => void; dirty: boolean }) {
+export default function Overview({ go, onError, dirty, name }: { go: (id: SectionId) => void; onError: (err: unknown) => void; dirty: boolean; name: string }) {
   const { draft } = useDraft();
   const [stats, setStats] = useState<AdminStats | null>(null);
 
@@ -32,7 +33,7 @@ export default function Overview({ go, onError, dirty }: { go: (id: SectionId) =
 
   return (
     <>
-      <SectionTitle title="Inicio" description="Lo que falta por completar y el estado del sitio." />
+      <Greeting name={name} />
       <div className="grid gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Panel title="Por completar">
           {todos.length === 0 ? (

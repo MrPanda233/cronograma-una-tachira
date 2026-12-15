@@ -1,6 +1,7 @@
 // Panel de administración (/admin). Entrada, estructura, borrador y guardado.
 // No hay ningún enlace a esta página desde el sitio público, y su código solo se descarga aquí.
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { lazyPage } from '../lib/lazy';
 import {
   CalendarDays, CircleHelp, ExternalLink, GraduationCap, History, LayoutDashboard, Link2, Loader2, LogOut, Megaphone, MessagesSquare,
   Save, Settings2, ShieldCheck, Undo2, UserCog, Users, type LucideIcon,
@@ -9,19 +10,20 @@ import { PASSWORD_MIN, type AdminMe, type AdminUser } from '../../shared/admin';
 import { ContentError, validateContent, type SiteContent } from '../../shared/content';
 import { ApiError, api } from './api';
 import { Captcha, type CaptchaValue } from './Captcha';
+import { Clock } from './Greeting';
 import { Button, DraftContext, Text, type DraftApi } from './ui';
 
-const Overview = lazy(() => import('./sections/Overview'));
-const General = lazy(() => import('./sections/General'));
-const Careers = lazy(() => import('./sections/Careers'));
-const Schedule = lazy(() => import('./sections/Schedule'));
-const People = lazy(() => import('./sections/People'));
-const Links = lazy(() => import('./sections/Links'));
-const HelpEditor = lazy(() => import('./sections/HelpEditor'));
-const News = lazy(() => import('./sections/News'));
-const Comments = lazy(() => import('./sections/Comments'));
-const HistoryView = lazy(() => import('./sections/History'));
-const Account = lazy(() => import('./sections/Account'));
+const Overview = lazyPage(() => import('./sections/Overview'));
+const General = lazyPage(() => import('./sections/General'));
+const Careers = lazyPage(() => import('./sections/Careers'));
+const Schedule = lazyPage(() => import('./sections/Schedule'));
+const People = lazyPage(() => import('./sections/People'));
+const Links = lazyPage(() => import('./sections/Links'));
+const HelpEditor = lazyPage(() => import('./sections/HelpEditor'));
+const News = lazyPage(() => import('./sections/News'));
+const Comments = lazyPage(() => import('./sections/Comments'));
+const HistoryView = lazyPage(() => import('./sections/History'));
+const Account = lazyPage(() => import('./sections/Account'));
 
 export type SectionId = 'inicio' | 'general' | 'carreras' | 'cronograma' | 'asesores' | 'enlaces' | 'ayuda' | 'novedades' | 'comentarios' | 'historial' | 'cuenta';
 
@@ -335,6 +337,7 @@ function Dashboard({ user, onOut }: { user: AdminUser; onOut: () => void }) {
             </div>
           </div>
           <div className="flex items-center gap-1">
+            <Clock />
             <a href="/" target="_blank" rel="noopener" className="inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-bold text-brand-700 hover:bg-blue-50">
               <ExternalLink className="h-4 w-4" aria-hidden="true" /> <span className="hidden sm:inline">Ver sitio</span>
             </a>
@@ -373,7 +376,7 @@ function Dashboard({ user, onOut }: { user: AdminUser; onOut: () => void }) {
           ) : (
             <DraftContext.Provider value={draftApi}>
               <Suspense fallback={<div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-slate-400" aria-label="Cargando" /></div>}>
-                {section === 'inicio' && <Overview go={go} onError={handleError} dirty={dirty} />}
+                {section === 'inicio' && <Overview go={go} onError={handleError} dirty={dirty} name={user.name} />}
                 {section === 'general' && <General />}
                 {section === 'carreras' && <Careers />}
                 {section === 'cronograma' && <Schedule />}
