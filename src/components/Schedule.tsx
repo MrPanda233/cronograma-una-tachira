@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { AnimatePresence, m } from 'motion/react';
 import {
   AlarmClock,
@@ -20,7 +20,8 @@ import {
 import type { FeaturedIcon } from '../../shared/content';
 import { useContent, type EvalView } from '../content/ContentContext';
 import { daysBetween, dueDate, formatDate, formatWeekday, isPending, nextKeyDate } from '../lib/dates';
-import { Chips, EASE_OUT, EmailLink, SectionHeading, StatusBadge, SubjectTag, useUi } from './ui';
+import { FilterPanel, fold, NoMatches, SearchField, SelectBox } from './FilterBar';
+import { EASE_OUT, EmailLink, SectionHeading, StatusBadge, SubjectTag, useUi } from './ui';
 
 type Filter = string; // 'todas' o el código de una carrera
 type Evaluation = EvalView;
@@ -32,6 +33,18 @@ const FEATURED_ICON: Record<FeaturedIcon, LucideIcon> = {
   file: FileText,
   calendar: CalendarDays,
   video: Video,
+};
+
+const ALL = 'todas';
+
+// Filtro opcional dentro de la carrera: una asignatura y un texto (código, asignatura, evaluación o asesor).
+export type ScheduleQuery = { subject: string; text: string };
+
+const matches = (ev: Evaluation, query: ScheduleQuery | undefined) => {
+  if (!query) return true;
+  if (query.subject !== ALL && ev.code !== query.subject) return false;
+  const q = fold(query.text.trim());
+  return !q || [ev.code, ev.subject, ev.evalType, ev.description, ev.advisor, ev.email ?? ''].some(field => fold(field).includes(q));
 };
 
 const forCareer = (evals: Evaluation[], career: Filter) => evals.filter(e => career === 'todas' || e.careers.includes(career));
@@ -132,15 +145,31 @@ export function NextAlert({ career, today }: { career: Filter; today: string }) 
   );
 }
 
-export function ScheduleList({ career, today }: { career: Filter; today: string }) {
+export function ScheduleList({
+  career,
+  today,
+  query,
+  onClearText,
+}: {
+  career: Filter;
+  today: string;
+  query?: ScheduleQuery;
+  onClearText?: () => void;
+}) {
   const { content, evaluations, missing: allMissing } = useContent();
-  const evals = forCareer(evaluations, career);
+  const filtering = Boolean(query && (query.subject !== ALL || query.text.trim()));
+  const searching = Boolean(query?.text.trim());
+  const evals = forCareer(evaluations, career).filter(e => matches(e, query));
   const upcoming = sortByNextDate(
     evals.filter(e => isPending(e, today)),
     today,
   );
   const past = evals.filter(e => !isPending(e, today)).sort((a, b) => b.dateStr.localeCompare(a.dateStr));
-  const missing = allMissing.filter(item => career === 'todas' || item.career === career);
+  const missing = searching
+    ? []
+    : allMissing.filter(
+        item => (career === ALL || item.career === career) && (!query || query.subject === ALL || item.code === query.subject),
+      );
   const [showPast, setShowPast] = useState(false);
 
   return (
@@ -225,13 +254,25 @@ export function ScheduleList({ career, today }: { career: Filter; today: string 
         </div>
       </div>
 
-      {upcoming.length === 0 && (
+      {searching && evals.length === 0 && query && (
+        <NoMatches
+          query={query.text}
+          hint="Prueba con el código, la asignatura o el apellido del asesor."
+          onClear={() => onClearText?.()}
+        />
+      )}
+
+      {upcoming.length === 0 && !(searching && evals.length === 0) && (
         <p className="mb-4 rounded-2xl bg-white p-6 text-center text-sm text-slate-600 ring-1 ring-slate-200">
           {content.lapso.end && today > content.lapso.end
             ? `El lapso ${content.lapso.id} terminó. El próximo cronograma se publicará cuando salgan las fechas.`
             : evals.length === 0
-              ? 'Todavía no hay entregas cargadas.'
-              : `Ya pasaron todas las entregas cargadas. El lapso ${content.lapso.id} sigue en curso.`}
+              ? filtering
+                ? 'Esta asignatura todavía no tiene entregas cargadas.'
+                : 'Todavía no hay entregas cargadas.'
+              : filtering
+                ? 'Ya pasaron todas las entregas de esta búsqueda. Míralas abajo, en entregas pasadas.'
+                : `Ya pasaron todas las entregas cargadas. El lapso ${content.lapso.id} sigue en curso.`}
         </p>
       )}
 
@@ -292,13 +333,26 @@ export function ScheduleList({ career, today }: { career: Filter; today: string 
 
 export function ScheduleView({ today }: { today: string }) {
   const { notify } = useUi();
-  const { content, careers } = useContent();
-  const [filter, setFilter] = useState<Filter>('todas');
-  const options: { id: Filter; label: string }[] = [
-    { id: 'todas', label: careers.length === 2 ? 'Ambas carreras' : 'Todas las carreras' },
-    ...careers.map(c => ({ id: c.id, label: c.id })),
+  const { content, careers, evaluations } = useContent();
+  const [filter, setFilter] = useState<Filter>(ALL);
+  const [subject, setSubject] = useState(ALL);
+  const [text, setText] = useState('');
+  const careerOptions = [
+    { value: ALL, label: careers.length === 2 ? 'Ambas carreras' : 'Todas las carreras' },
+    ...careers.map(c => ({ value: c.id, label: `${c.short} (${c.id})` })),
   ];
-  const active = options.some(o => o.id === filter) ? filter : 'todas';
+  const active = careerOptions.some(o => o.value === filter) ? filter : ALL;
+
+  // Solo las asignaturas que tienen entregas en la carrera elegida, ordenadas por código.
+  const subjectOptions = useMemo(() => {
+    const seen = new Map<string, string>();
+    for (const e of forCareer(evaluations, active)) if (!seen.has(e.code)) seen.set(e.code, e.subject);
+    return [
+      { value: ALL, label: 'Todas las asignaturas' },
+      ...[...seen].sort(([a], [b]) => a.localeCompare(b)).map(([code, name]) => ({ value: code, label: `${code} ${name}` })),
+    ];
+  }, [evaluations, active]);
+  const activeSubject = subjectOptions.some(o => o.value === subject) ? subject : ALL;
   return (
     <>
       <NextAlert career={active} today={today} />
@@ -335,19 +389,24 @@ export function ScheduleView({ today }: { today: string }) {
       )}
 
       <SectionHeading Icon={CalendarDays} title="Cronograma general" />
-      <div className="mb-4">
-        <Chips
-          id="filtro-cronograma"
-          label="Filtrar por carrera"
+      <FilterPanel
+        search={<SearchField id="cronograma-buscar" value={text} onChange={setText} placeholder="Asignatura, evaluación o asesor" />}
+      >
+        <SelectBox
+          label="Carrera"
           value={active}
-          options={options}
+          options={careerOptions}
           onChange={id => {
             setFilter(id);
-            notify('Filtro seleccionado', options.find(o => o.id === id)!.label);
+            setSubject(ALL);
+            notify('Carrera seleccionada', careerOptions.find(o => o.value === id)!.label);
           }}
         />
+        <SelectBox label="Asignatura" value={activeSubject} options={subjectOptions} onChange={setSubject} />
+      </FilterPanel>
+      <div aria-live="polite">
+        <ScheduleList career={active} today={today} query={{ subject: activeSubject, text }} onClearText={() => setText('')} />
       </div>
-      <ScheduleList career={active} today={today} />
     </>
   );
 }
