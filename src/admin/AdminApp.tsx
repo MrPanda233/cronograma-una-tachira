@@ -21,7 +21,6 @@ import {
   Undo2,
   UserCog,
   Users,
-  X,
   type LucideIcon,
 } from 'lucide-react';
 import { PASSWORD_MIN, type AdminMe, type AdminUser } from '../../shared/admin';
@@ -30,6 +29,7 @@ import { ApiError, api } from './api';
 import { Captcha, type CaptchaValue } from './Captcha';
 import { Clock } from './Greeting';
 import { EXPIRED_ELSEWHERE, SessionGuard } from './SessionGuard';
+import { Drawer, DrawerGroup, DrawerItem } from '../components/Drawer';
 import { Button, DraftContext, Text, type DraftApi } from './ui';
 
 const Overview = lazyPage(() => import('./sections/Overview'));
@@ -454,54 +454,28 @@ function Dashboard({ user, onOut, note }: { user: AdminUser; onOut: (reason?: st
 
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
-  const menuClose = useRef<HTMLButtonElement>(null);
-  const menuWasOpen = useRef(false);
-  // Al abrir: foco en cerrar y la página de fondo quieta. Al cerrar: el foco vuelve al botón del menú.
-  useEffect(() => {
-    if (menuOpen) {
-      menuWasOpen.current = true;
-      menuClose.current?.focus();
-      const before = document.body.style.overflow;
-      document.body.style.overflow = 'hidden';
-      return () => {
-        document.body.style.overflow = before;
-      };
-    }
-    if (menuWasOpen.current) menuButton.current?.focus();
-  }, [menuOpen]);
-  // Si la pantalla crece hasta mostrar la barra lateral, el menú se cierra solo.
-  useEffect(() => {
-    const wide = window.matchMedia('(min-width: 1024px)');
-    const close = () => wide.matches && setMenuOpen(false);
-    wide.addEventListener('change', close);
-    return () => wide.removeEventListener('change', close);
-  }, []);
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
 
-  const navButton = (s: (typeof SECTIONS)[number]) => {
-    const active = section === s.id;
-    return (
-      <button
-        key={s.id}
-        type="button"
-        onClick={() => {
-          go(s.id);
-          setMenuOpen(false);
-        }}
-        aria-current={active ? 'page' : undefined}
-        className={`flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-bold transition-colors ${active ? 'bg-white text-brand-800 shadow-[0_1px_2px_rgba(15,34,58,0.08)] ring-1 ring-slate-200' : 'text-slate-600 hover:bg-white/70 hover:text-ink'}`}
-      >
-        <s.Icon className={`h-4 w-4 shrink-0 ${active ? 'text-brand-700' : 'text-slate-500'}`} aria-hidden="true" /> {s.label}
-      </button>
-    );
-  };
+  const navButton = (s: (typeof SECTIONS)[number]) => (
+    <DrawerItem
+      key={s.id}
+      active={section === s.id}
+      onClick={() => {
+        go(s.id);
+        setMenuOpen(false);
+      }}
+      icon={<s.Icon className="h-4 w-4" aria-hidden="true" />}
+    >
+      {s.label}
+    </DrawerItem>
+  );
 
   const navGroups = (
     <>
       {(['', 'Contenido', 'Comunidad', 'Sistema'] as const).map(group => (
-        <div key={group || 'inicio'} className="mb-4">
-          {group && <p className="mb-1 px-3 text-xs font-bold text-slate-500">{group}</p>}
+        <DrawerGroup key={group || 'inicio'} title={group || undefined}>
           {SECTIONS.filter(s => s.group === group).map(s => navButton(s))}
-        </div>
+        </DrawerGroup>
       ))}
     </>
   );
@@ -511,44 +485,27 @@ function Dashboard({ user, onOut, note }: { user: AdminUser; onOut: (reason?: st
       <Toast toast={toast} />
       <SessionGuard onExpired={expire} />
 
-      {/* Teléfono y tableta: menú que se desliza desde la izquierda. */}
-      <div className={`fixed inset-0 z-[150] lg:hidden ${menuOpen ? '' : 'pointer-events-none'}`} aria-hidden={!menuOpen} inert={!menuOpen}>
-        <div
-          onClick={() => setMenuOpen(false)}
-          className={`absolute inset-0 bg-ink/40 transition-opacity duration-200 motion-reduce:transition-none ${menuOpen ? 'opacity-100' : 'opacity-0'}`}
-        />
-        <div
-          id="menu-panel"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Secciones del panel"
-          onKeyDown={e => e.key === 'Escape' && setMenuOpen(false)}
-          className={`absolute inset-y-0 left-0 flex w-[min(18rem,85vw)] flex-col bg-canvas shadow-[0_18px_40px_-12px_rgba(15,34,58,0.45)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${menuOpen ? 'translate-x-0' : '-translate-x-full'}`}
-        >
-          <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-white px-4">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-800 text-white">
-                <ShieldCheck className="h-[18px] w-[18px]" aria-hidden="true" />
-              </span>
-              <div className="min-w-0 leading-tight">
-                <p className="truncate text-sm font-extrabold">Panel de administración</p>
-                <p className="truncate text-xs text-slate-500">{user.name}</p>
-              </div>
+      {/* Teléfono y tableta: el mismo menú lateral que usa el sitio. */}
+      <Drawer
+        id="menu-panel"
+        open={menuOpen}
+        onClose={closeMenu}
+        label="Secciones del panel"
+        returnFocus={menuButton}
+        closeFrom={1024}
+        header={
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-800 text-white">
+              <ShieldCheck className="h-[18px] w-[18px]" aria-hidden="true" />
+            </span>
+            <div className="min-w-0 leading-tight">
+              <p className="truncate text-sm font-extrabold">Panel de administración</p>
+              <p className="truncate text-xs text-slate-500">{user.name}</p>
             </div>
-            <button
-              ref={menuClose}
-              type="button"
-              onClick={() => setMenuOpen(false)}
-              aria-label="Cerrar el menú"
-              className="-mr-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100"
-            >
-              <X className="h-5 w-5" aria-hidden="true" />
-            </button>
           </div>
-          <nav aria-label="Secciones" className="flex-1 overflow-y-auto overscroll-contain px-3 py-4">
-            {navGroups}
-          </nav>
-          <div className="flex shrink-0 gap-2 border-t border-slate-200 bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        }
+        footer={
+          <>
             <a
               href="/"
               target="_blank"
@@ -564,9 +521,11 @@ function Dashboard({ user, onOut, note }: { user: AdminUser; onOut: (reason?: st
             >
               <LogOut className="h-4 w-4" aria-hidden="true" /> Salir
             </button>
-          </div>
-        </div>
-      </div>
+          </>
+        }
+      >
+        {navGroups}
+      </Drawer>
 
       <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/85">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">

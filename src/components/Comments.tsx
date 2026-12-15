@@ -1033,7 +1033,7 @@ export function Comments() {
     writeStorage(STORAGE_NICK, id);
   }, []);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (): Promise<boolean> => {
     try {
       const response = await fetch('/api/comments');
       if (!response.ok) throw new Error('lista');
@@ -1047,10 +1047,26 @@ export function Comments() {
       });
       setNow(Date.now());
       setStatus('ready');
+      return true;
     } catch {
       setStatus(current => (current === 'ready' ? 'ready' : 'error'));
+      return false;
     }
   }, []);
+
+  // El botón "Actualizar": gira mientras carga (al menos medio segundo, para que se note) y avisa al terminar.
+  const { notify: notifyRefresh } = useUi();
+  const [refreshing, setRefreshing] = useState(false);
+  const refreshByHand = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    const [ok] = await Promise.all([refresh(), new Promise(r => setTimeout(r, 500))]);
+    setRefreshing(false);
+    notifyRefresh(
+      ok ? 'Comentarios al día' : 'No se pudo actualizar',
+      ok ? 'Ya ves lo más reciente.' : 'Revisa tu conexión e intenta de nuevo.',
+    );
+  };
 
   useEffect(() => {
     void refresh();
@@ -1119,11 +1135,14 @@ export function Comments() {
         aside={
           <button
             type="button"
-            onClick={() => void refresh()}
-            aria-label="Actualizar comentarios"
-            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-white hover:text-brand-700"
+            onClick={() => void refreshByHand()}
+            disabled={refreshing}
+            aria-busy={refreshing}
+            title="Cargar los comentarios más recientes"
+            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl px-3 text-sm font-bold text-brand-700 transition-colors hover:bg-white disabled:opacity-70"
           >
-            <RefreshCw className="h-4 w-4" aria-hidden="true" />
+            <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
+            {refreshing ? 'Actualizando' : 'Actualizar'}
           </button>
         }
       />

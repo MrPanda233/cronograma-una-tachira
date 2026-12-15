@@ -12,6 +12,7 @@ import {
   Info,
   Mail,
   Megaphone,
+  Menu,
   MessagesSquare,
   Users,
   type LucideIcon,
@@ -19,6 +20,8 @@ import {
 import type { Career } from '../shared/content';
 import { CareerMenu } from './components/CareerMenu';
 import { CareerView } from './components/CareerView';
+import { Drawer, DrawerGroup, DrawerItem } from './components/Drawer';
+import { careerIcon } from './lib/icons';
 import { Directory } from './components/Directory';
 import { LinksView } from './components/LinksView';
 import { News, useNews } from './components/News';
@@ -88,6 +91,9 @@ export default function App() {
   const [copied, setCopied] = useState<string | null>(null);
   const [toast, setToast] = useState<{ id: number; title: string; subtitle: string } | null>(null);
   const navRef = useRef<HTMLElement>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
   const news = useNews();
 
   // La fecha de referencia cambia a medianoche (hora de Venezuela).
@@ -135,6 +141,7 @@ export default function App() {
 
   const goTo = (id: Tab, title: string, text: string) => {
     setActiveTab(id);
+    setMenuOpen(false);
     notify(title, text);
     window.history.replaceState(null, '', `#${id}`);
     const nav = navRef.current;
@@ -160,6 +167,18 @@ export default function App() {
       transition={{ type: 'spring', stiffness: 500, damping: 38 }}
     />
   );
+
+  const unreadBadge = (
+    <span className="news-badge inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-[0.6875rem] font-bold tabular-nums text-white">
+      {news.unread > 9 ? '9+' : news.unread}
+      <span className="sr-only"> {news.unread === 1 ? 'aviso nuevo' : 'avisos nuevos'}</span>
+    </span>
+  );
+
+  // Lo que se ve en la barra del teléfono: ícono y nombre de la sección abierta.
+  const currentFixed = TABS.find(t => t.id === shownTab);
+  const CurrentIcon = openCareer ? careerIcon(openCareer.icon) : (currentFixed?.Icon ?? CalendarDays);
+  const currentLabel = openCareer ? `${openCareer.short} (${openCareer.id})` : (currentFixed?.label ?? 'Cronograma general');
 
   const renderTab = (tab: (typeof TABS)[number]) => {
     const active = shownTab === tab.id;
@@ -265,15 +284,96 @@ export default function App() {
               className="sticky top-0 z-30 w-full border-b border-slate-200 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/85"
               aria-label="Secciones"
             >
+              {/* Teléfono: botón de menú y la sección abierta. */}
+              <div className="flex h-14 items-center gap-1 px-2 md:hidden">
+                <button
+                  ref={menuButton}
+                  type="button"
+                  onClick={() => setMenuOpen(true)}
+                  aria-label={news.unread > 0 ? `Abrir el menú. ${news.unread} avisos nuevos en Novedades` : 'Abrir el menú'}
+                  aria-expanded={menuOpen}
+                  aria-controls="menu-sitio"
+                  className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-700 hover:bg-slate-100"
+                >
+                  <Menu className="h-5 w-5" aria-hidden="true" />
+                  {news.unread > 0 && shownTab !== 'novedades' && (
+                    <span
+                      key={news.unread}
+                      className="news-badge absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-red-600 ring-2 ring-white"
+                      aria-hidden="true"
+                    />
+                  )}
+                </button>
+                <p className="flex min-w-0 items-center gap-2 text-sm font-bold text-brand-800">
+                  <CurrentIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{currentLabel}</span>
+                </p>
+              </div>
               <div
                 data-scroll-x
-                className="scrollbar-none mx-auto flex max-w-6xl justify-between gap-0.5 overflow-x-auto overscroll-x-contain px-2 [mask-image:linear-gradient(to_right,transparent,black_10px,black_calc(100%-22px),transparent)] sm:justify-center sm:gap-2 sm:px-4 sm:[mask-image:none]"
+                className="scrollbar-none mx-auto hidden max-w-6xl justify-between md:flex gap-0.5 overflow-x-auto overscroll-x-contain px-2 [mask-image:linear-gradient(to_right,transparent,black_10px,black_calc(100%-22px),transparent)] sm:justify-center sm:gap-2 sm:px-4 sm:[mask-image:none]"
               >
                 {renderTab(TABS[0])}
                 <CareerMenu careers={careers} activeId={openCareer?.id ?? null} onSelect={selectCareer} underline={underline} />
                 {TABS.slice(1).map(renderTab)}
               </div>
             </nav>
+
+            <Drawer
+              id="menu-sitio"
+              open={menuOpen}
+              onClose={closeMenu}
+              label="Secciones"
+              returnFocus={menuButton}
+              closeFrom={768}
+              header={
+                <div className="leading-tight">
+                  <p className="truncate text-sm font-extrabold text-ink">Cronograma {content.lapso.id}</p>
+                  <p className="truncate text-xs text-slate-500">Estudiantes C.L. Táchira</p>
+                </div>
+              }
+            >
+              <DrawerGroup>
+                <DrawerItem
+                  active={shownTab === 'cronograma'}
+                  onClick={() => selectTab(TABS[0])}
+                  icon={<CalendarDays className="h-4 w-4" aria-hidden="true" />}
+                >
+                  {TABS[0].label}
+                </DrawerItem>
+              </DrawerGroup>
+              <DrawerGroup title="Carreras">
+                {careers.map(c => {
+                  const Icon = careerIcon(c.icon);
+                  return (
+                    <DrawerItem
+                      key={c.id}
+                      active={openCareer?.id === c.id}
+                      onClick={() => selectCareer(c)}
+                      icon={<Icon className="h-4 w-4" aria-hidden="true" />}
+                    >
+                      <span className="block truncate">{c.short}</span>
+                      <span className="block truncate text-xs font-normal text-slate-500">
+                        {c.id} · {c.name}
+                      </span>
+                    </DrawerItem>
+                  );
+                })}
+              </DrawerGroup>
+              <DrawerGroup title="Información">
+                {TABS.slice(1).map(tab => (
+                  <DrawerItem
+                    key={tab.id}
+                    active={shownTab === tab.id}
+                    onClick={() => selectTab(tab)}
+                    icon={<tab.Icon className="h-4 w-4" aria-hidden="true" />}
+                    badge={tab.id === 'novedades' && news.unread > 0 && shownTab !== 'novedades' ? unreadBadge : undefined}
+                  >
+                    {tab.label}
+                  </DrawerItem>
+                ))}
+              </DrawerGroup>
+            </Drawer>
 
             <main className="mx-auto box-border w-full max-w-6xl px-4 py-6 sm:px-6 md:py-8">
               <AnimatePresence mode="wait" initial={false}>
