@@ -7,6 +7,7 @@ const HISTORY_KEEP = 60;
 
 const SECTION_NAMES: Partial<Record<keyof SiteContent, string>> = {
   lapso: 'lapso',
+  lapsos: 'lapsos',
   site: 'datos generales',
   colors: 'colores',
   careers: 'carreras',

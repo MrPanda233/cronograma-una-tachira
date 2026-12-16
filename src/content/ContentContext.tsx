@@ -7,6 +7,9 @@ import {
   findSubject,
   isoWeek,
   activeSubjects,
+  lapsoList,
+  lapsoOf,
+  type LapsoRange,
   type Career,
   type Evaluation,
   type Person,
@@ -25,6 +28,7 @@ export interface EvalView extends Evaluation {
   email: string;
   week: string;
   byLink: boolean;
+  lapso: string; // lapso al que pertenece, según su fecha
 }
 
 export interface ContentApi {
@@ -33,7 +37,9 @@ export interface ContentApi {
   career: (id: string) => Career | undefined;
   advisor: (id: string | undefined) => Person | undefined;
   central: (id: string | undefined) => Person | undefined;
-  evaluations: EvalView[];
+  evaluations: EvalView[]; // solo las del lapso en curso
+  allEvaluations: EvalView[]; // las de todos los lapsos
+  lapsos: LapsoRange[]; // del más nuevo al más viejo
   missing: { career: string; code: string; name: string }[];
   color: (code: string) => { tag: string; border: string };
   semesterLabel: string | null; // semestre en curso, si todas las carreras van por el mismo
@@ -42,7 +48,7 @@ export interface ContentApi {
 export function buildApi(content: SiteContent): ContentApi {
   const tspDays = Math.ceil(content.lapso.tspHours / 24);
   // Las entregas ocultas no salen en el sitio, pero cuentan como fechas cargadas.
-  const evaluations = content.evaluations
+  const allEvaluations = content.evaluations
     .filter(e => !e.hidden)
     .map((e): EvalView => {
       const subject = findSubject(content, e.code, e.careers);
@@ -56,13 +62,16 @@ export function buildApi(content: SiteContent): ContentApi {
         email: advisor?.email ?? '',
         week: `Sem. ${isoWeek(e.date)}`,
         byLink: Boolean(subject?.byLink),
+        lapso: lapsoOf(content, e.date),
       };
     });
+  const evaluations = allEvaluations.filter(e => e.lapso === content.lapso.id);
+  const currentAll = content.evaluations.filter(e => lapsoOf(content, e.date) === content.lapso.id);
 
   // Asignaturas del semestre en curso que todavía no tienen ninguna fecha cargada.
   const missing = content.careers.flatMap(c =>
     activeSubjects(c)
-      .filter(s => !content.evaluations.some(e => e.code === s.code && e.careers.includes(c.id)))
+      .filter(s => !currentAll.some(e => e.code === s.code && e.careers.includes(c.id)))
       .map(s => ({ career: c.id, code: s.code, name: s.name })),
   );
 
@@ -76,6 +85,8 @@ export function buildApi(content: SiteContent): ContentApi {
     advisor: id => findPerson(content.advisors, id),
     central: id => findPerson(content.central, id),
     evaluations,
+    allEvaluations,
+    lapsos: lapsoList(content),
     missing,
     color: code => {
       const name = content.colors[code];

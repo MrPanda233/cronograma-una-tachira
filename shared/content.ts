@@ -129,10 +129,20 @@ export interface Faq {
   a: string; // admite enlaces con la forma [texto](https://...)
 }
 
+// Un lapso académico con sus fechas. Cada entrega pertenece al lapso en el que cae su fecha.
+export interface LapsoRange {
+  id: string; // 2026-2
+  start: string | null; // YYYY-MM-DD; vacío = desde siempre
+  end: string | null; // YYYY-MM-DD; vacío = sin fecha de cierre
+}
+
 export interface SiteContent {
   version: number;
   updatedAt: number;
+  // El lapso en curso. `end` se copia de su fila en `lapsos`.
   lapso: { id: string; end: string | null; tspHours: number };
+  // Todos los lapsos, para consultar cronogramas anteriores. Falta en contenidos guardados antes de existir.
+  lapsos?: LapsoRange[];
   site: {
     title: string;
     tagline: string;
@@ -142,6 +152,7 @@ export interface SiteContent {
     sedeEmail: string;
     footer: string;
     showPast: boolean; // lista "Ver entregas pasadas" en el sitio
+    careersLine?: string; // renglón de carreras bajo la frase; vacío = se arma solo con las carreras
   };
   colors: Record<string, ColorName>;
   careers: Career[];
@@ -173,6 +184,23 @@ export const isoWeek = (date: string) => {
   d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7));
   const yearStart = Date.UTC(d.getUTCFullYear(), 0, 1);
   return Math.ceil(((d.getTime() - yearStart) / 86400000 + 1) / 7);
+};
+
+// Lista de lapsos, del más nuevo al más viejo. Los contenidos viejos solo tienen el lapso en curso.
+export const lapsoList = (content: Pick<SiteContent, 'lapso' | 'lapsos'>): LapsoRange[] => {
+  const list = content.lapsos?.length ? content.lapsos : [{ id: content.lapso.id, start: null, end: content.lapso.end }];
+  return [...list].sort((a, b) => b.id.localeCompare(a.id));
+};
+
+const inRange = (l: LapsoRange, date: string) => (!l.start || date >= l.start) && (!l.end || date <= l.end);
+
+// Lapso al que pertenece una fecha. Si no cae en ninguno, cuenta como del lapso en curso (así nada se pierde).
+export const lapsoOf = (content: Pick<SiteContent, 'lapso' | 'lapsos'>, date: string): string => {
+  const list = lapsoList(content);
+  if (!date) return content.lapso.id;
+  const current = list.find(l => l.id === content.lapso.id);
+  if (current && inRange(current, date)) return current.id;
+  return list.find(l => inRange(l, date))?.id ?? content.lapso.id;
 };
 
 export const activeSubjects = (career: Career) => career.semesters.find(s => s.id === career.activeSemester)?.subjects ?? [];
@@ -371,6 +399,15 @@ function career(value: unknown, path: string): Career {
   return c;
 }
 
+function lapsoRange(value: unknown, path: string): LapsoRange {
+  const o = obj(value, path);
+  const id = pattern(o.id, `${path} código`, /^\d{4}-\d$/, 'usa la forma 2026-2', 6);
+  const start = date(o.start, `Lapso ${id}, inicio`, true);
+  const end = date(o.end, `Lapso ${id}, cierre`, true);
+  if (start && end && start > end) bad(`Lapso ${id}`, 'el inicio va antes del cierre');
+  return { id, start, end };
+}
+
 function evaluation(value: unknown, path: string): Evaluation {
   const o = obj(value, path);
   return {
@@ -459,6 +496,7 @@ export function validateContent(value: unknown): SiteContent {
       end: date(lapso.end, 'Fin del lapso', true),
       tspHours: int(lapso.tspHours, 'Horas para entregar un TSP', 1, 24 * 30),
     },
+    lapsos: o.lapsos === undefined ? undefined : list(o.lapsos, 'Lapsos', 40, lapsoRange),
     site: {
       title: text(site.title, 'Título', 80),
       tagline: text(site.tagline, 'Frase de la cabecera', 160),
@@ -468,6 +506,9 @@ export function validateContent(value: unknown): SiteContent {
       sedeEmail: email(site.sedeEmail, 'Correo de la sede') as string,
       footer: text(site.footer, 'Texto del pie', 200, { multiline: true }),
       showPast: site.showPast !== false,
+      ...(text(site.careersLine, 'Renglón de carreras', 160, { optional: true })
+        ? { careersLine: text(site.careersLine, 'Renglón de carreras', 160) }
+        : {}),
     },
     colors: {},
     careers: list(o.careers, 'Carreras', 30, career, 1),
@@ -487,6 +528,20 @@ export function validateContent(value: unknown): SiteContent {
     if (!CODE.test(code)) bad('Colores', `código "${code}" no válido`);
     content.colors[code] = oneOf(colorsIn[code], `Color de ${code}`, COLOR_NAMES);
   }
+
+  // Lapsos: sin repetir ni encimarse, y el lapso en curso tiene que estar en la lista.
+  if (!content.lapsos?.length) content.lapsos = [{ id: content.lapso.id, start: null, end: content.lapso.end }];
+  unique(content.lapsos, l => l.id, 'Lapsos', 'El lapso');
+  const current = content.lapsos.find(l => l.id === content.lapso.id);
+  if (!current) bad('Lapso en curso', `el lapso ${content.lapso.id} no está en la lista de lapsos`);
+  content.lapso.end = current!.end;
+  const sorted = [...content.lapsos].sort((a, b) => a.id.localeCompare(b.id));
+  for (let i = 1; i < sorted.length; i++) {
+    const [a, b] = [sorted[i - 1], sorted[i]];
+    if (!a.end || !b.start || a.end >= b.start)
+      bad(`Lapsos ${a.id} y ${b.id}`, 'se enciman: el anterior debe cerrar antes de que empiece el siguiente');
+  }
+  content.lapsos = sorted.reverse();
 
   unique(content.careers, c => c.id, 'Carreras', 'La carrera');
   unique(content.advisors, p => p.id, 'Asesores', 'El asesor');

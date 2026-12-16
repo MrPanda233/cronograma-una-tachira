@@ -156,9 +156,10 @@ export default function App() {
   const shownTab: Tab = careerId && !openCareer ? 'cronograma' : activeTab;
 
   const careerLine =
-    careers.length <= 3
+    content.site.careersLine?.trim() ||
+    (careers.length <= 3
       ? listFormat.format(careers.map(c => `${c.name} (${c.id})`))
-      : `${careers.length} carreras del Centro Local Táchira`;
+      : `${careers.length} carreras del Centro Local Táchira`);
 
   const underline = (
     <m.span

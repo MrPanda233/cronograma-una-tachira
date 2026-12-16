@@ -8,11 +8,30 @@ import { Dropdown, type DropdownOption } from './Dropdown';
 export const fold = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 // El panel: en celular, el buscador arriba y las listas en dos columnas; en computadora, todo en una fila.
-export function FilterPanel({ children, dimLists = false, search }: { children: ReactNode; dimLists?: boolean; search: ReactNode }) {
+export function FilterPanel({
+  children,
+  dimLists = false,
+  search,
+  wide = false,
+}: {
+  children: ReactNode;
+  dimLists?: boolean;
+  search: ReactNode;
+  wide?: boolean; // tres listas: en computadora van todas en una fila
+}) {
+  const columns = wide
+    ? 'lg:grid-cols-[minmax(0,1.3fr)_minmax(0,0.7fr)_minmax(0,1fr)_minmax(0,1fr)]'
+    : 'md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]';
   return (
-    <div className="mb-5 grid gap-3 rounded-2xl bg-white p-3 ring-1 ring-slate-200 sm:p-4 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)] md:items-end">
+    <div
+      className={`mb-5 grid gap-3 rounded-2xl bg-white p-3 ring-1 ring-slate-200 sm:p-4 ${wide ? 'lg:items-end' : 'md:items-end'} ${columns}`}
+    >
       {search}
-      <div className={`grid grid-cols-2 gap-3 transition-opacity md:contents ${dimLists ? 'opacity-50' : ''}`}>{children}</div>
+      <div
+        className={`grid gap-3 transition-opacity ${wide ? 'grid-cols-2 sm:grid-cols-3 lg:contents [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1' : 'grid-cols-2 md:contents'} ${dimLists ? 'opacity-50' : ''}`}
+      >
+        {children}
+      </div>
     </div>
   );
 }

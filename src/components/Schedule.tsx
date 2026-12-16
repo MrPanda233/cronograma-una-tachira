@@ -86,7 +86,10 @@ function DateCell({ ev }: { ev: Evaluation }) {
 }
 
 export function NextAlert({ career, today }: { career: Filter; today: string }) {
-  const { evaluations } = useContent();
+  const { evaluations, careers } = useContent();
+  // Para quién es el aviso: sigue a la carrera elegida (o a todas).
+  const chosen = careers.find(c => c.id === career);
+  const scope = chosen ? `${chosen.short} (${chosen.id})` : careers.length === 2 ? 'Ambas carreras' : 'Todas las carreras';
   const pending = sortByNextDate(
     forCareer(evaluations, career).filter(e => isPending(e, today)),
     today,
@@ -120,12 +123,18 @@ export function NextAlert({ career, today }: { career: Filter; today: string }) 
           <h2 id="proxima-fecha" className="text-base font-extrabold leading-snug sm:text-lg">
             {title}
           </h2>
-          <p className="text-sm text-orange-50 first-letter:uppercase">{formatWeekday(nextDate)}</p>
+          <p className="text-sm text-orange-50">
+            <span className="inline-block first-letter:uppercase">{formatWeekday(nextDate)}</span>
+            {careers.length > 1 && <span className="font-bold"> · {scope}</span>}
+          </p>
           <ul className="mt-3 grid gap-2 md:grid-cols-2">
             {items.map(e => (
               <li key={e.id} className="rounded-xl bg-black/15 p-3 text-sm">
                 <p className="font-bold">
                   {nextStep(e, today)}: {e.code} {e.evalType}
+                  {!chosen && careers.length > 1 && e.careers.length === 1 && (
+                    <span className="ml-1.5 rounded bg-white/20 px-1.5 py-0.5 text-xs">Solo {e.careers[0]}</span>
+                  )}
                 </p>
                 <p className="text-orange-50">{e.description}</p>
                 {e.email && (
@@ -150,13 +159,18 @@ export function ScheduleList({
   today,
   query,
   onClearText,
+  lapso,
 }: {
   career: Filter;
   today: string;
   query?: ScheduleQuery;
   onClearText?: () => void;
+  lapso?: string; // otro lapso distinto al que está en curso
 }) {
-  const { content, evaluations, missing: allMissing } = useContent();
+  const { content, evaluations: current, allEvaluations, missing: currentMissing } = useContent();
+  const other = Boolean(lapso && lapso !== content.lapso.id);
+  const evaluations = other ? allEvaluations.filter(e => e.lapso === lapso) : current;
+  const allMissing = other ? [] : currentMissing;
   const filtering = Boolean(query && (query.subject !== ALL || query.text.trim()));
   const searching = Boolean(query?.text.trim());
   const evals = forCareer(evaluations, career).filter(e => matches(e, query));
@@ -170,7 +184,9 @@ export function ScheduleList({
     : allMissing.filter(
         item => (career === ALL || item.career === career) && (!query || query.subject === ALL || item.code === query.subject),
       );
-  const [showPast, setShowPast] = useState(false);
+  const [showPastState, setShowPast] = useState(false);
+  // En un lapso que ya terminó, las entregas se muestran abiertas: es justo lo que se vino a consultar.
+  const showPast = showPastState || (other && upcoming.length === 0);
 
   return (
     <>
@@ -202,8 +218,10 @@ export function ScheduleList({
         })}
       </ol>
 
-      {/* Computadora: tabla */}
-      <div className="mb-4 hidden w-full overflow-hidden rounded-2xl bg-white shadow-[0_1px_2px_rgba(15,34,58,0.06),0_8px_24px_-12px_rgba(15,34,58,0.15)] ring-1 ring-slate-200 sm:block">
+      {/* Computadora: tabla (sin entregas próximas no se muestra: quedaría solo el encabezado) */}
+      <div
+        className={`mb-4 w-full overflow-hidden rounded-2xl bg-white shadow-[0_1px_2px_rgba(15,34,58,0.06),0_8px_24px_-12px_rgba(15,34,58,0.15)] ring-1 ring-slate-200 ${upcoming.length > 0 ? 'hidden sm:block' : 'hidden'}`}
+      >
         <div className="w-full overflow-x-auto">
           <table className="w-full border-collapse text-left text-sm">
             <thead>
@@ -264,15 +282,21 @@ export function ScheduleList({
 
       {upcoming.length === 0 && !(searching && evals.length === 0) && (
         <p className="mb-4 rounded-2xl bg-white p-6 text-center text-sm text-slate-600 ring-1 ring-slate-200">
-          {content.lapso.end && today > content.lapso.end
-            ? `El lapso ${content.lapso.id} terminó. El próximo cronograma se publicará cuando salgan las fechas.`
-            : evals.length === 0
+          {other
+            ? evals.length === 0
               ? filtering
-                ? 'Esta asignatura todavía no tiene entregas cargadas.'
-                : 'Todavía no hay entregas cargadas.'
-              : filtering
-                ? 'Ya pasaron todas las entregas de esta búsqueda. Míralas abajo, en entregas pasadas.'
-                : `Ya pasaron todas las entregas cargadas. El lapso ${content.lapso.id} sigue en curso.`}
+                ? `Esta asignatura no tiene entregas guardadas del lapso ${lapso}.`
+                : `No hay entregas guardadas del lapso ${lapso}.`
+              : `Estas son las entregas del lapso ${lapso}, que ya pasaron.`
+            : content.lapso.end && today > content.lapso.end
+              ? `El lapso ${content.lapso.id} terminó. El próximo cronograma se publicará cuando salgan las fechas.`
+              : evals.length === 0
+                ? filtering
+                  ? 'Esta asignatura todavía no tiene entregas cargadas.'
+                  : 'Todavía no hay entregas cargadas.'
+                : filtering
+                  ? 'Ya pasaron todas las entregas de esta búsqueda. Míralas abajo, en entregas pasadas.'
+                  : `Ya pasaron todas las entregas cargadas. El lapso ${content.lapso.id} sigue en curso.`}
         </p>
       )}
 
@@ -286,7 +310,7 @@ export function ScheduleList({
       ))}
 
       {/* ENTREGAS PASADAS */}
-      {past.length > 0 && content.site.showPast !== false && (
+      {past.length > 0 && (other || content.site.showPast !== false) && (
         <div className="mb-10 w-full">
           <button
             onClick={() => setShowPast(v => !v)}
@@ -295,7 +319,11 @@ export function ScheduleList({
           >
             <span className="flex items-center gap-2">
               <Archive className="h-5 w-5 shrink-0 text-slate-500" aria-hidden="true" />
-              {showPast ? 'Ocultar entregas pasadas' : `Ver entregas pasadas (${past.length})`}
+              {other
+                ? `Entregas del lapso ${lapso} (${past.length})`
+                : showPast
+                  ? 'Ocultar entregas pasadas'
+                  : `Ver entregas pasadas (${past.length})`}
             </span>
             <m.span animate={{ rotate: showPast ? 180 : 0 }} transition={{ duration: 0.2, ease: EASE_OUT }}>
               <ChevronDown className="h-5 w-5 shrink-0" aria-hidden="true" />
@@ -333,7 +361,15 @@ export function ScheduleList({
 
 export function ScheduleView({ today }: { today: string }) {
   const { notify } = useUi();
-  const { content, careers, evaluations } = useContent();
+  const { content, careers, allEvaluations, lapsos } = useContent();
+  const [lapso, setLapso] = useState(content.lapso.id);
+  const activeLapso = lapsos.some(l => l.id === lapso) ? lapso : content.lapso.id;
+  const evaluations = useMemo(() => allEvaluations.filter(e => e.lapso === activeLapso), [allEvaluations, activeLapso]);
+  const lapsoOptions = lapsos.map(l => ({
+    value: l.id,
+    label: l.id,
+    hint: l.id === content.lapso.id ? 'En curso' : undefined,
+  }));
   const [filter, setFilter] = useState<Filter>(ALL);
   const [subject, setSubject] = useState(ALL);
   const [text, setText] = useState('');
@@ -390,8 +426,19 @@ export function ScheduleView({ today }: { today: string }) {
 
       <SectionHeading Icon={CalendarDays} title="Cronograma general" />
       <FilterPanel
+        wide
         search={<SearchField id="cronograma-buscar" value={text} onChange={setText} placeholder="Asignatura, evaluación o asesor" />}
       >
+        <SelectBox
+          label="Lapso"
+          value={activeLapso}
+          options={lapsoOptions}
+          onChange={id => {
+            setLapso(id);
+            setSubject(ALL);
+            notify('Lapso seleccionado', lapsoOptions.find(o => o.value === id)!.label);
+          }}
+        />
         <SelectBox
           label="Carrera"
           value={active}
@@ -405,7 +452,13 @@ export function ScheduleView({ today }: { today: string }) {
         <SelectBox label="Asignatura" value={activeSubject} options={subjectOptions} onChange={setSubject} />
       </FilterPanel>
       <div aria-live="polite">
-        <ScheduleList career={active} today={today} query={{ subject: activeSubject, text }} onClearText={() => setText('')} />
+        <ScheduleList
+          career={active}
+          today={today}
+          lapso={activeLapso}
+          query={{ subject: activeSubject, text }}
+          onClearText={() => setText('')}
+        />
       </div>
     </>
   );
