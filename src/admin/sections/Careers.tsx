@@ -63,39 +63,63 @@ interface CodeHit {
   code: string;
   name?: string; // si ya está en alguna carrera
   owners: Person[]; // asesores que la tienen en su carga
+  places: { career: string; semId: string; advisor: string }[]; // dónde está en el sitio
 }
 
 // Todos los códigos conocidos: los de la carga académica de cada asesor y los que ya están en el sitio.
 function codeCatalog(d: SiteContent): CodeHit[] {
   const map = new Map<string, CodeHit>();
-  const hit = (code: string) => map.get(code) ?? (map.set(code, { code, owners: [] }), map.get(code)!);
+  const hit = (code: string) => map.get(code) ?? (map.set(code, { code, owners: [], places: [] }), map.get(code)!);
   for (const a of d.advisors) for (const code of a.codes ?? []) hit(code).owners.push(a);
-  for (const c of d.careers) for (const s of c.semesters) for (const x of s.subjects) if (x.code && x.name) hit(x.code).name ??= x.name;
+  for (const c of d.careers)
+    for (const s of c.semesters)
+      for (const x of s.subjects) {
+        if (!x.code) continue;
+        const h = hit(x.code);
+        if (x.name) h.name ??= x.name;
+        h.places.push({ career: c.id, semId: s.id, advisor: x.advisor });
+      }
   return [...map.values()].sort((a, b) => byCode(a.code, b.code));
 }
 
+// Quién la da: los de la carga académica; si no hay, el que la tiene asignada en el sitio.
+const whoGives = (d: SiteContent, h: CodeHit) =>
+  h.owners.length
+    ? h.owners
+    : [...new Set(h.places.map(p => p.advisor))].map(id => d.advisors.find(a => a.id === id)).filter((a): a is Person => Boolean(a));
+
 // Campo de código con sugerencias: al elegir uno, la asignatura toma el asesor y los datos que ya se conocen.
+// Arriba y en color salen los del mismo semestre en otras carreras (Semestre II de Industrial al
+// llenar el Semestre II de Sistemas), con su asesor y correo.
 function CodeField({
   value,
   onChange,
   onPick,
   onBlur,
+  careerId,
+  semId,
+  semLabel,
 }: {
   value: string;
   onChange: (v: string) => void;
   onPick: (code: string) => void;
   onBlur: () => void;
+  careerId: string;
+  semId: string;
+  semLabel: string;
 }) {
   const { draft } = useDraft();
   const id = useId();
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const q = value.trim().toLowerCase();
-  const hits = open
-    ? codeCatalog(draft)
-        .filter(h => !q || h.code.toLowerCase().startsWith(q) || (q.length > 2 && h.name?.toLowerCase().includes(q)))
-        .slice(0, 8)
+  const matches = open
+    ? codeCatalog(draft).filter(h => !q || h.code.toLowerCase().startsWith(q) || (q.length > 2 && h.name?.toLowerCase().includes(q)))
     : [];
+  const sameSem = (h: CodeHit) => h.places.some(p => p.semId === semId && p.career !== careerId);
+  const near = matches.filter(sameSem).slice(0, 30);
+  const rest = matches.filter(h => !sameSem(h)).slice(0, near.length ? 6 : 8);
+  const hits = [...near, ...rest];
   const pick = (h: CodeHit) => {
     setOpen(false);
     onPick(h.code);
@@ -115,6 +139,56 @@ function CodeField({
       setOpen(false);
     }
   };
+
+  const row = (h: CodeHit, i: number, highlight: boolean) => {
+    const people = whoGives(draft, h);
+    const here = h.places.filter(p => p.career !== careerId);
+    return (
+      <li
+        key={h.code}
+        id={`${id}-${i}`}
+        role="option"
+        aria-selected={i === active}
+        onMouseDown={e => {
+          e.preventDefault(); // que el campo no pierda el foco antes de elegir
+          pick(h);
+        }}
+        onMouseEnter={() => setActive(i)}
+        className={`flex cursor-pointer items-start gap-2 rounded-lg px-2.5 py-2 text-sm ${
+          highlight ? `border-l-4 border-blue-600 ${i === active ? 'bg-blue-100' : 'bg-blue-50'}` : i === active ? 'bg-slate-100' : ''
+        }`}
+      >
+        <span className={`w-10 shrink-0 font-bold tabular-nums ${highlight ? 'text-blue-900' : 'text-ink'}`}>{h.code}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-bold text-slate-800">{h.name ?? 'Aún no está en el sitio'}</span>
+          {people.length ? (
+            people.map(a => (
+              <span key={a.id} className="block truncate text-xs text-slate-600">
+                {a.name} · {a.email ?? 'correo por confirmar'}
+              </span>
+            ))
+          ) : (
+            <span className="block truncate text-xs text-slate-500">Sin asesor en la carga académica</span>
+          )}
+          {here.length > 0 && (
+            <span className="mt-1 flex flex-wrap gap-1">
+              {here.map(p => (
+                <span
+                  key={`${p.career}-${p.semId}`}
+                  className={`rounded px-1.5 py-px text-[0.6875rem] font-bold ${
+                    p.semId === semId ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'
+                  }`}
+                >
+                  {p.career} · {p.semId}
+                </span>
+              ))}
+            </span>
+          )}
+        </span>
+      </li>
+    );
+  };
+
   return (
     <div className="relative sm:col-span-1">
       <label htmlFor={id} className="mb-1 block text-sm font-bold text-slate-800">
@@ -149,30 +223,20 @@ function CodeField({
           id={`${id}-lista`}
           role="listbox"
           aria-label="Códigos conocidos"
-          className="absolute left-0 top-full z-30 mt-1.5 max-h-80 w-[min(22rem,80vw)] overflow-y-auto rounded-xl bg-white p-1 shadow-lg ring-1 ring-slate-200"
+          className="absolute left-0 top-full z-30 mt-1.5 max-h-96 w-[min(26rem,85vw)] space-y-0.5 overflow-y-auto rounded-xl bg-white p-1 shadow-lg ring-1 ring-slate-200"
         >
-          {hits.map((h, i) => (
-            <li
-              key={h.code}
-              id={`${id}-${i}`}
-              role="option"
-              aria-selected={i === active}
-              onMouseDown={e => {
-                e.preventDefault(); // que el campo no pierda el foco antes de elegir
-                pick(h);
-              }}
-              onMouseEnter={() => setActive(i)}
-              className={`flex cursor-pointer items-baseline gap-2 rounded-lg px-2.5 py-2 text-sm ${i === active ? 'bg-blue-50' : ''}`}
-            >
-              <span className="w-10 shrink-0 font-bold tabular-nums text-ink">{h.code}</span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-slate-800">{h.name ?? 'Aún no está en el sitio'}</span>
-                <span className="block truncate text-xs text-slate-500">
-                  {h.owners.length ? h.owners.map(o => o.name).join(' / ') : 'Sin asesor en la carga académica'}
-                </span>
-              </span>
+          {near.length > 0 && (
+            <li role="presentation" className="px-2.5 pb-1 pt-1.5 text-xs font-bold text-blue-800">
+              {semLabel} en otras carreras ({near.length})
             </li>
-          ))}
+          )}
+          {near.map((h, i) => row(h, i, true))}
+          {near.length > 0 && rest.length > 0 && (
+            <li role="presentation" className="px-2.5 pb-1 pt-2.5 text-xs font-bold text-slate-500">
+              Otros códigos
+            </li>
+          )}
+          {rest.map((h, i) => row(h, near.length + i, false))}
         </ul>
       )}
     </div>
@@ -330,6 +394,9 @@ function SubjectForm({ careerIndex, semIndex, subIndex }: { careerIndex: number;
   return (
     <div className="grid gap-4 rounded-xl bg-slate-50 p-4 ring-1 ring-inset ring-slate-200 sm:grid-cols-6">
       <CodeField
+        careerId={career.id}
+        semId={career.semesters[semIndex].id}
+        semLabel={career.semesters[semIndex].label}
         value={subject.code}
         onChange={v =>
           set(s => {
