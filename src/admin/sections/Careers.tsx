@@ -1,13 +1,12 @@
 // Carreras, semestres y asignaturas. Al cambiar un código, las entregas del cronograma lo siguen.
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
-import { ChevronDown, ClipboardPaste, ExternalLink, Pencil, Plus, UserPlus } from 'lucide-react';
+import { ChevronDown, ExternalLink, Pencil, Plus, UserPlus } from 'lucide-react';
 import {
   CAREER_ICONS,
   COLOR_NAMES,
   advisorsForCode,
   byCode,
   driveId,
-  parseCodes,
   planViewUrl,
   type Career,
   type Person,
@@ -685,188 +684,6 @@ function SemesterBlock({
   );
 }
 
-/* ---------- Pegar el pensum completo ---------- */
-
-interface PasteLine {
-  semId: string; // semestre de destino
-  label: string; // nombre si hay que crearlo
-  exists: boolean; // el semestre ya está en la carrera
-  items: { code: string; status: 'new' | 'unknown' | 'here'; name?: string; advisor?: string; where?: string }[];
-}
-
-// "III: 209-251", "Semestre 3: 209 251", "ELE: 228-240". Sin etiqueta: la 1.ª línea es el I, la 2.ª el II...
-function readPensum(text: string, d: SiteContent, career: Career): PasteLine[] {
-  const lines = text.split(/\r?\n/).filter(l => parseCodes(l.replace(/^[^:]*:/, '')).length > 0);
-  const placed = new Map<string, string>(); // código -> semestre donde ya está en esta carrera
-  career.semesters.forEach(s => s.subjects.forEach(x => placed.set(x.code, s.label)));
-  const seen = new Set<string>();
-  return lines.map((line, n) => {
-    const colon = line.indexOf(':');
-    const raw = colon >= 0 ? line.slice(0, colon).trim() : '';
-    const codes = parseCodes(colon >= 0 ? line.slice(colon + 1) : line);
-    // Etiqueta a identificador: "Semestre 3" -> III, "sem. iv" -> IV, "ele" -> ELE.
-    const bare = raw.replace(/^(semestre|sem\.?)\s*/i, '').trim();
-    const number = /^\d{1,2}$/.test(bare) ? ROMAN[Number(bare) - 1] : undefined;
-    const fallback = ROMAN[n] ?? `S${n + 1}`;
-    const wanted = (number ?? (bare || fallback)).toUpperCase();
-    const found = career.semesters.find(s => s.id.toUpperCase() === wanted || s.label.toUpperCase() === raw.toUpperCase());
-    const semId = found?.id ?? wanted.replace(/[^A-Za-z0-9-]/g, '').slice(0, 12);
-    const label = found?.label ?? (ROMAN.includes(semId) ? `Semestre ${semId}` : raw || semId);
-    const items = codes.map(code => {
-      if (placed.has(code) || seen.has(code)) return { code, status: 'here' as const, where: placed.get(code) ?? 'otra línea' };
-      seen.add(code);
-      const same = findSame(d, code, {} as Subject);
-      const owners = advisorsForCode(d.advisors, code);
-      const advisor = owners.find(o => o.id === same?.advisor) ?? owners[0] ?? d.advisors.find(a => a.id === same?.advisor);
-      return same || owners.length
-        ? { code, status: 'new' as const, name: same?.name, advisor: advisor?.name }
-        : { code, status: 'unknown' as const };
-    });
-    return { semId, label, exists: Boolean(found), items };
-  });
-}
-
-function PensumPaste({ careerIndex, startOpen, onDone }: { careerIndex: number; startOpen: boolean; onDone: (semIndex: number) => void }) {
-  const { draft, update, notify } = useDraft();
-  const career = draft.careers[careerIndex];
-  const [open, setOpen] = useState(startOpen);
-  const [text, setText] = useState('');
-  const plan = text.trim() ? readPensum(text, draft, career) : [];
-  const toAdd = plan.flatMap(l => l.items.filter(i => i.status !== 'here'));
-  const unknown = toAdd.filter(i => i.status === 'unknown').length;
-  const tooMany = plan.find(l => {
-    const sem = career.semesters.find(s => s.id === l.semId);
-    return (sem?.subjects.length ?? 0) + l.items.filter(i => i.status !== 'here').length > 40;
-  });
-
-  const apply = () => {
-    let firstSem = -1;
-    update(d => {
-      const c = d.careers[careerIndex];
-      for (const line of readPensum(text, d, c)) {
-        let sem = c.semesters.find(s => s.id === line.semId);
-        if (!sem) {
-          sem = { id: line.semId, label: line.label, subjects: [] };
-          // Los semestres numerados van antes de Electivas y Extensión, y en su orden.
-          const at = ROMAN.includes(sem.id)
-            ? c.semesters.findIndex(s => !ROMAN.includes(s.id) || ROMAN.indexOf(s.id) > ROMAN.indexOf(line.semId))
-            : -1;
-          c.semesters.splice(at === -1 ? c.semesters.length : at, 0, sem);
-        }
-        for (const item of line.items) {
-          if (item.status === 'here') continue;
-          const same = findSame(d, item.code, {} as Subject);
-          const owners = advisorsForCode(d.advisors, item.code);
-          const subject: Subject = {
-            code: item.code,
-            name: same?.name ?? '',
-            uc: same?.uc ?? 3,
-            advisor: (owners.find(o => o.id === same?.advisor) ?? owners[0])?.id ?? same?.advisor ?? '',
-          };
-          if (same?.prereq) subject.prereq = same.prereq;
-          if (same?.plan) subject.plan = same.plan;
-          if (same?.central) subject.central = same.central;
-          if (same?.byLink) subject.byLink = true;
-          sem.subjects.push(subject);
-        }
-        if (firstSem === -1) firstSem = c.semesters.indexOf(sem);
-      }
-      if (!c.semesters.some(s => s.id === c.activeSemester)) c.activeSemester = c.semesters[0].id;
-    });
-    notify(
-      unknown
-        ? `Se agregaron ${toAdd.length} asignaturas. Completa nombre y asesor de las ${unknown} marcadas antes de guardar.`
-        : `Se agregaron ${toAdd.length} asignaturas con su asesor. Revísalas y guarda.`,
-    );
-    setText('');
-    setOpen(false);
-    if (firstSem >= 0) onDone(firstSem);
-  };
-
-  if (!open)
-    return (
-      <Button Icon={ClipboardPaste} onClick={() => setOpen(true)}>
-        Pegar pensum
-      </Button>
-    );
-
-  return (
-    <div className="mb-4 space-y-3 rounded-xl bg-slate-50 p-4 ring-1 ring-inset ring-slate-200">
-      <div>
-        <p className="text-sm font-bold text-ink">Pegar el pensum por semestre</p>
-        <p className="mt-0.5 text-sm text-slate-600">
-          Una línea por semestre, con los códigos separados por guion, coma o espacio. Cada asignatura sale con el asesor de su carga
-          académica y, si ya está en otra carrera, con su nombre, U.C., prelación y plan.
-        </p>
-      </div>
-      <textarea
-        value={text}
-        onChange={e => setText(e.target.value)}
-        rows={5}
-        maxLength={4000}
-        aria-label="Códigos del pensum, una línea por semestre"
-        placeholder={'I: 107-115-116-177-200\nII: 119-121-179-208-323\nIII: 117-209-300-641-733\nELE: 228-240-241'}
-        className="w-full rounded-xl bg-white px-3 py-2 font-mono text-sm text-ink ring-1 ring-inset ring-slate-300 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-600"
-      />
-      <p className="text-xs text-slate-500">
-        Si una línea no dice el semestre, la primera es el I, la segunda el II, y así. Los semestres que no existan se crean.
-      </p>
-
-      {plan.length > 0 && (
-        <ul className="space-y-2">
-          {plan.map((line, i) => (
-            <li key={i} className="rounded-lg bg-white p-2.5 ring-1 ring-inset ring-slate-200">
-              <p className="mb-1.5 text-xs font-bold text-slate-700">
-                {line.label} {!line.exists && <Badge tone="blue">nuevo</Badge>}
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {line.items.map(item => (
-                  <span
-                    key={item.code}
-                    title={
-                      item.status === 'here'
-                        ? `Ya está en ${item.where}: no se repite`
-                        : item.status === 'unknown'
-                          ? 'Nadie la tiene en su carga y no está en otra carrera: completa nombre y asesor'
-                          : `${item.name ?? 'Sin nombre todavía'} · ${item.advisor ?? 'sin asesor'}`
-                    }
-                    className={`inline-flex max-w-full items-baseline gap-1.5 rounded-md px-2 py-1 text-xs ring-1 ring-inset ${
-                      item.status === 'here'
-                        ? 'bg-slate-50 text-slate-400 line-through ring-slate-200'
-                        : item.status === 'unknown'
-                          ? 'bg-amber-50 text-amber-950 ring-amber-200'
-                          : 'bg-blue-50 text-blue-950 ring-blue-200'
-                    }`}
-                  >
-                    <span className="font-bold tabular-nums">{item.code}</span>
-                    {item.status === 'new' && (
-                      <span className="truncate">
-                        {item.name ?? 'sin nombre'} · {item.advisor ?? 'sin asesor'}
-                      </span>
-                    )}
-                    {item.status === 'unknown' && <span>por completar</span>}
-                  </span>
-                ))}
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {tooMany && <p className="text-sm font-bold text-red-800">{tooMany.label} pasaría de 40 asignaturas: divídelo en otro semestre.</p>}
-      <div className="flex flex-wrap items-center gap-2">
-        <Button tone="primary" Icon={Plus} disabled={toAdd.length === 0 || Boolean(tooMany)} onClick={apply}>
-          {toAdd.length ? `Agregar ${toAdd.length} asignatura${toAdd.length > 1 ? 's' : ''}` : 'Agregar'}
-        </Button>
-        <Button tone="ghost" onClick={() => setOpen(false)}>
-          Cerrar
-        </Button>
-        {unknown > 0 && <span className="text-xs text-amber-900">{unknown} sin datos: quedarán marcadas para completar.</span>}
-      </div>
-    </div>
-  );
-}
-
 function CareerEditor({ index }: { index: number }) {
   const { draft, update } = useDraft();
   const career = draft.careers[index];
@@ -1029,9 +846,6 @@ function CareerEditor({ index }: { index: number }) {
           </Button>
         }
       >
-        <div className="mb-3">
-          <PensumPaste careerIndex={index} startOpen={career.semesters.every(s => s.subjects.length === 0)} onDone={setOpenSem} />
-        </div>
         <ul className="space-y-2">
           {career.semesters.map((_, i) => (
             <SemesterBlock
