@@ -49,6 +49,16 @@ export default function Account({ onError, onOut }: { onError: (err: unknown) =>
     }
   };
 
+  const closeOne = async (id: string) => {
+    try {
+      await api(`sessions/${id}/close`, { method: 'POST' });
+      notify('Sesión cerrada en ese dispositivo.');
+      loadSessions();
+    } catch (err) {
+      onError(err);
+    }
+  };
+
   const [forgetAsk, setForgetAsk] = useState(false);
   const forgetDevice = async () => {
     try {
@@ -108,7 +118,7 @@ export default function Account({ onError, onOut }: { onError: (err: unknown) =>
 
         <Panel
           title="Sesiones abiertas"
-          description="Solo puede haber una sesión abierta por cuenta: entrar en otro dispositivo cierra esta. Dura hasta 8 horas y se cierra sola tras 30 minutos sin uso."
+          description="Puedes tener tu cuenta abierta en varios dispositivos a la vez, y cada administrador tiene las suyas: entrar con una cuenta no afecta a las otras. Cada sesión dura hasta 8 horas y se cierra sola tras 30 minutos sin uso."
           actions={
             sessions && sessions.length > 1 ? (
               <Button small onClick={() => void closeOthers()}>
@@ -128,8 +138,15 @@ export default function Account({ onError, onOut }: { onError: (err: unknown) =>
                     <p className="font-bold text-ink">
                       {s.device} {s.current && <Badge tone="green">Esta</Badge>}
                     </p>
-                    <p className="text-xs text-slate-500">Activa {relative(s.lastSeen)}</p>
+                    <p className="text-xs text-slate-500">
+                      Activa {relative(s.lastSeen)} · entró {relative(s.createdAt)}
+                    </p>
                   </div>
+                  {!s.current && (
+                    <Button small tone="ghost" onClick={() => void closeOne(s.id)}>
+                      Cerrar
+                    </Button>
+                  )}
                 </li>
               ))}
             </ul>

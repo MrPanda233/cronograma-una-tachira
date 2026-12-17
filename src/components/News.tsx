@@ -84,16 +84,34 @@ function PhotoViewer({
     if (e.key === 'ArrowRight') onMove((index + 1) % photos.length);
     if (e.key === 'ArrowLeft') onMove((index - 1 + photos.length) % photos.length);
   };
+  // Deslizar con el dedo a un lado o al otro pasa de foto.
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const swiped = useRef(false); // un deslizamiento no debe contar como toque para cerrar
   return (
     <dialog
       ref={ref}
       onClose={onClose}
       onKeyDown={onKey}
+      onPointerDown={e => {
+        start.current = { x: e.clientX, y: e.clientY };
+      }}
+      onPointerUp={e => {
+        const from = start.current;
+        start.current = null;
+        if (!from) return;
+        const dx = e.clientX - from.x;
+        swiped.current = Math.abs(dx) > 10 || Math.abs(e.clientY - from.y) > 10;
+        if (!many) return;
+        if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(e.clientY - from.y) * 1.5) {
+          onMove(dx < 0 ? (index + 1) % photos.length : (index - 1 + photos.length) % photos.length);
+        }
+      }}
       onClick={e => {
-        if (e.target === e.currentTarget) ref.current?.close();
+        if (e.target === e.currentTarget && !swiped.current) ref.current?.close();
+        swiped.current = false;
       }}
       aria-label={photo.alt}
-      className="m-0 h-dvh max-h-none w-screen max-w-none bg-transparent p-0 backdrop:bg-slate-950/90"
+      className="m-0 h-dvh max-h-none w-screen max-w-none bg-transparent p-0 [touch-action:pan-y_pinch-zoom] backdrop:bg-slate-950/90"
     >
       <div className="pointer-events-none flex h-full w-full items-center justify-center p-3 sm:p-10">
         <img
@@ -139,40 +157,153 @@ function PhotoViewer({
   );
 }
 
-// Cuadrícula como en WhatsApp: 1 foto a lo ancho, 2 lado a lado, 3 con una grande, 4 en 2x2.
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// Una foto: a lo ancho. Varias: carrusel como el de WhatsApp, se pasa deslizando o con las flechas,
+// con contador y puntos. Tocar una la abre en grande.
 function PhotoGrid({ photos }: { photos: BubblePhoto[] }) {
   const [open, setOpen] = useState<number | null>(null);
+  const [index, setIndex] = useState(0);
+  const track = useRef<HTMLDivElement>(null);
   if (photos.length === 0) return null;
-  const single = photos.length === 1;
+
+  if (photos.length === 1) {
+    const photo = photos[0];
+    return (
+      <>
+        <button
+          type="button"
+          onClick={() => setOpen(0)}
+          aria-label={`Ver en grande: ${photo.alt}`}
+          className="group relative block w-full overflow-hidden rounded-xl bg-slate-100"
+          style={{ aspectRatio: `${photo.w} / ${photo.h}`, maxHeight: '28rem' }}
+        >
+          <img
+            src={photo.src}
+            alt=""
+            width={photo.w}
+            height={photo.h}
+            loading="lazy"
+            decoding="async"
+            className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+          />
+        </button>
+        {open !== null && <PhotoViewer photos={photos} index={open} onClose={() => setOpen(null)} onMove={setOpen} />}
+      </>
+    );
+  }
+
+  const go = (i: number, smooth = true) => {
+    const el = track.current;
+    if (!el) return;
+    const next = Math.max(0, Math.min(photos.length - 1, i));
+    el.scrollTo({ left: next * el.clientWidth, behavior: smooth && !reducedMotion() ? 'smooth' : 'auto' });
+    setIndex(next);
+  };
+  // Proporción de la primera foto, sin pasar de 4:5 (alta) ni de 16:9 (ancha).
+  const ratio = Math.min(16 / 9, Math.max(4 / 5, photos[0].w / photos[0].h));
+  const arrow =
+    'absolute top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-slate-950/50 text-white backdrop-blur-sm transition-opacity hover:bg-slate-950/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white';
   return (
     <>
-      <div className={`grid gap-1 overflow-hidden rounded-xl ${single ? '' : 'grid-cols-2'}`}>
-        {photos.map((photo, i) => (
-          <button
-            key={photo.src}
-            type="button"
-            onClick={() => setOpen(i)}
-            aria-label={`Ver en grande: ${photo.alt}`}
-            className={`group relative block overflow-hidden bg-slate-100 ${photos.length === 3 && i === 0 ? 'row-span-2' : ''}`}
-            style={
-              single
-                ? { aspectRatio: `${photo.w} / ${photo.h}`, maxHeight: '28rem', width: '100%' }
-                : { aspectRatio: photos.length === 3 && i === 0 ? '1 / 2' : '1 / 1' }
+      <div
+        className="relative overflow-hidden rounded-xl bg-slate-900"
+        role="group"
+        aria-roledescription="carrusel"
+        aria-label={`${photos.length} fotos`}
+      >
+        <div
+          ref={track}
+          tabIndex={0}
+          aria-label="Fotos del aviso. Usa las flechas del teclado para pasar."
+          onScroll={e => {
+            const el = e.currentTarget;
+            setIndex(Math.round(el.scrollLeft / Math.max(1, el.clientWidth)));
+          }}
+          onKeyDown={e => {
+            if (e.key === 'ArrowRight') {
+              e.preventDefault();
+              go(index + 1);
             }
-          >
-            <img
-              src={photo.src}
-              alt=""
-              width={photo.w}
-              height={photo.h}
-              loading="lazy"
-              decoding="async"
-              className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
-            />
-          </button>
-        ))}
+            if (e.key === 'ArrowLeft') {
+              e.preventDefault();
+              go(index - 1);
+            }
+          }}
+          className="flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600 [&::-webkit-scrollbar]:hidden"
+          style={{ aspectRatio: String(ratio), maxHeight: '30rem' }}
+        >
+          {photos.map((photo, i) => (
+            <button
+              key={photo.src}
+              type="button"
+              tabIndex={-1}
+              onClick={() => setOpen(i)}
+              aria-label={`Ver en grande: ${photo.alt} (${i + 1} de ${photos.length})`}
+              className="block h-full w-full shrink-0 snap-center snap-always"
+            >
+              <img
+                src={photo.src}
+                alt=""
+                width={photo.w}
+                height={photo.h}
+                loading={i < 2 ? 'eager' : 'lazy'}
+                decoding="async"
+                draggable={false}
+                className="h-full w-full object-cover"
+              />
+            </button>
+          ))}
+        </div>
+
+        <span className="pointer-events-none absolute right-2 top-2 rounded-full bg-slate-950/55 px-2 py-0.5 text-xs font-bold tabular-nums text-white backdrop-blur-sm">
+          {index + 1}/{photos.length}
+        </span>
+        <button
+          type="button"
+          onClick={() => go(index - 1)}
+          aria-label="Foto anterior"
+          className={`${arrow} left-2 ${index === 0 ? 'pointer-events-none opacity-0' : ''}`}
+          tabIndex={index === 0 ? -1 : 0}
+        >
+          <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          onClick={() => go(index + 1)}
+          aria-label="Foto siguiente"
+          className={`${arrow} right-2 ${index === photos.length - 1 ? 'pointer-events-none opacity-0' : ''}`}
+          tabIndex={index === photos.length - 1 ? -1 : 0}
+        >
+          <ChevronRight className="h-5 w-5" aria-hidden="true" />
+        </button>
+        <div className="absolute inset-x-0 bottom-2 flex justify-center gap-1.5">
+          {photos.map((photo, i) => (
+            <button
+              key={photo.src}
+              type="button"
+              onClick={() => go(i)}
+              aria-label={`Ir a la foto ${i + 1}`}
+              aria-current={i === index}
+              className="flex h-5 w-5 items-center justify-center"
+            >
+              <span className={`block h-1.5 rounded-full bg-white shadow transition-all ${i === index ? 'w-4' : 'w-1.5 opacity-60'}`} />
+            </button>
+          ))}
+        </div>
       </div>
-      {open !== null && <PhotoViewer photos={photos} index={open} onClose={() => setOpen(null)} onMove={setOpen} />}
+      {open !== null && (
+        <PhotoViewer
+          photos={photos}
+          index={open}
+          onClose={() => {
+            // El carrusel queda en la foto que se estaba viendo en grande.
+            go(open, false);
+            setOpen(null);
+          }}
+          onMove={setOpen}
+        />
+      )}
     </>
   );
 }

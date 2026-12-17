@@ -48,6 +48,8 @@ const ITERATIONS = 100_000; // el máximo que permite Cloudflare Workers
 // dispositivo cierra la sesión de esa cuenta en los demás.
 const SESSION_TTL = 8 * HOUR;
 const SESSION_IDLE = 30 * MINUTE;
+// Varias sesiones a la vez por cuenta (computadora, teléfono...). Pasado el tope se cierra la más vieja.
+const SESSION_MAX = 6;
 const COOKIE = 'adm';
 const DOOR_COOKIE = 'puerta';
 const DOOR_DAYS = 400;
@@ -159,16 +161,18 @@ async function createSession(request: Request, env: Env, username: string, ipHas
     .replace(/\//g, '_')
     .replace(/=+$/, '');
   const now = Date.now();
-  const closed = await env.DB.prepare(`DELETE FROM admin_sessions WHERE username = ?`).bind(username).run();
   await env.DB.prepare(
     `INSERT INTO admin_sessions (token_hash, username, created_at, expires_at, last_seen, ip_hash, agent) VALUES (?, ?, ?, ?, ?, ?, ?)`,
   )
     .bind(await sha256(token), username, now, now + SESSION_TTL, now, ipHash, (request.headers.get('User-Agent') ?? '').slice(0, 300))
     .run();
-  await env.DB.prepare(`DELETE FROM admin_sessions WHERE expires_at < ? OR last_seen < ?`)
-    .bind(now, now - SESSION_IDLE)
-    .run();
-  return { cookie: cookieHeader(request, token, SESSION_TTL / 1000), closedOthers: closed.meta.changes };
+  await env.DB.batch([
+    env.DB.prepare(`DELETE FROM admin_sessions WHERE expires_at < ? OR last_seen < ?`).bind(now, now - SESSION_IDLE),
+    env.DB.prepare(
+      `DELETE FROM admin_sessions WHERE username = ? AND token_hash NOT IN (SELECT token_hash FROM admin_sessions WHERE username = ? ORDER BY last_seen DESC LIMIT ?)`,
+    ).bind(username, username, SESSION_MAX),
+  ]);
+  return { cookie: cookieHeader(request, token, SESSION_TTL / 1000) };
 }
 
 async function readSession(request: Request, env: Env): Promise<Session | null> {
@@ -314,10 +318,9 @@ async function login(request: Request, env: Env, key: CryptoKey) {
   await recordAttempt(env, ipHash, 'login', ok);
   if (!ok || !row) return fail('Usuario o contraseña incorrectos.', 401);
 
-  const { cookie, closedOthers } = await createSession(request, env, row.username, ipHash);
-  const device = describeDevice(request.headers.get('User-Agent') ?? '');
-  await log(env, row.username, 'Inició sesión', closedOthers ? `${device}. Se cerró la sesión abierta en otro dispositivo.` : device);
-  const response = json({ user: { username: row.username, name: row.name }, closedOthers });
+  const { cookie } = await createSession(request, env, row.username, ipHash);
+  await log(env, row.username, 'Inició sesión', describeDevice(request.headers.get('User-Agent') ?? ''));
+  const response = json({ user: { username: row.username, name: row.name } });
   response.headers.append('Set-Cookie', cookie);
   return response;
 }
@@ -639,6 +642,16 @@ async function authedRoute(request: Request, url: URL, parts: string[], env: Env
       .bind(session.user.username, session.tokenHash)
       .run();
     await log(env, session.user.username, 'Cerró las demás sesiones');
+    return json({ ok: true });
+  }
+  // Cerrar una sesión propia en otro dispositivo (el id son los primeros 12 caracteres de su huella).
+  if (method === 'POST' && section === 'sessions' && id && action === 'close' && /^[0-9a-f]{12}$/.test(id)) {
+    const result = await env.DB.prepare(
+      `DELETE FROM admin_sessions WHERE username = ? AND substr(token_hash, 1, 12) = ? AND token_hash != ?`,
+    )
+      .bind(session.user.username, id, session.tokenHash)
+      .run();
+    if (result.meta.changes) await log(env, session.user.username, 'Cerró una sesión en otro dispositivo');
     return json({ ok: true });
   }
   if (method === 'POST' && section === 'forget-device') {

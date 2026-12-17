@@ -1,7 +1,7 @@
 // Vigila la sesión del panel en el navegador:
 // - Si hay actividad (tocar, escribir, desplazar), avisa al servidor como mucho una vez por minuto.
 // - Tras 28 minutos sin uso muestra un aviso con cuenta atrás; a los 30 cierra la sesión.
-// - Al volver a la pestaña comprueba si la sesión sigue abierta (pudo cerrarse por entrar en otro dispositivo).
+// - Al volver a la pestaña comprueba si la sesión sigue abierta (pudo cerrarse desde otro dispositivo).
 // El servidor aplica las mismas reglas por su cuenta: esto solo lo hace visible y ordenado.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Clock3 } from 'lucide-react';
@@ -14,7 +14,7 @@ const WARN = 2 * 60_000;
 const PING_EVERY = 60_000;
 
 export const EXPIRED_IDLE = 'Se cerró la sesión tras 30 minutos sin uso. Vuelve a entrar.';
-export const EXPIRED_ELSEWHERE = 'Tu sesión se cerró: se entró con tu cuenta desde otro dispositivo o venció. Vuelve a entrar.';
+export const EXPIRED_ELSEWHERE = 'Tu sesión se cerró: venció o la cerraste desde otro dispositivo. Vuelve a entrar.';
 
 export function SessionGuard({ onExpired }: { onExpired: (reason: string) => void }) {
   const lastActivity = useRef(Date.now());

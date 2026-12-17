@@ -306,7 +306,7 @@ export function Select({
   label: string;
   value: string;
   onChange: (value: string) => void;
-  options: { value: string; label: string; group?: string }[];
+  options: { value: string; label: string; group?: string; hint?: string }[];
   hint?: ReactNode;
   className?: string;
   placeholder?: string;

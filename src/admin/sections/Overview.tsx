@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ArrowRight, CircleCheck, CircleAlert } from 'lucide-react';
 import type { AdminStats } from '../../../shared/admin';
 import { activeSubjects } from '../../../shared/content';
@@ -27,22 +27,37 @@ export default function Overview({
 
   // Cosas por completar, calculadas del contenido.
   const noEmail = draft.advisors.filter(a => !a.email);
-  const noPlan = draft.careers.flatMap(c =>
+  // Agrupadas por carrera: "237: 107, 116, 327" en vez de repetir la carrera en cada código.
+  const perCareer = (pick: (c: (typeof draft.careers)[number]) => string[]) =>
+    draft.careers.map(c => ({ career: c.id, items: pick(c) })).filter(g => g.items.length > 0);
+  const countOf = (groups: { items: string[] }[]) => groups.reduce((n, g) => n + g.items.length, 0);
+  const lines = (groups: { career: string; items: string[] }[]) => (
+    <>
+      {groups.map(g => (
+        <span key={g.career} className="block">
+          <span className="font-bold text-slate-600">{g.career}:</span> {g.items.join(', ')}
+        </span>
+      ))}
+    </>
+  );
+  const noPlanGroups = perCareer(c =>
     activeSubjects(c)
       .filter(s => !s.plan)
-      .map(s => `${s.code} (${c.id})`),
+      .map(s => s.code),
   );
-  const noDates = draft.careers.flatMap(c =>
+  const noDatesGroups = perCareer(c =>
     activeSubjects(c)
       .filter(s => !draft.evaluations.some(e => e.code === s.code && e.careers.includes(c.id)))
-      .map(s => `${s.code} ${s.name} (${c.id})`),
+      .map(s => `${s.code} ${s.name}`),
   );
-  const todos: { text: string; detail?: string; section: SectionId }[] = [
+  const noPlan = { length: countOf(noPlanGroups) };
+  const noDates = { length: countOf(noDatesGroups) };
+  const todos: { text: string; detail?: ReactNode; section: SectionId }[] = [
     ...(noDates.length
       ? [
           {
             text: `${noDates.length} asignatura${noDates.length > 1 ? 's' : ''} del semestre en curso sin fechas`,
-            detail: noDates.join(', '),
+            detail: lines(noDatesGroups),
             section: 'cronograma' as const,
           },
         ]
@@ -60,7 +75,7 @@ export default function Overview({
       ? [
           {
             text: `${noPlan.length} asignatura${noPlan.length > 1 ? 's' : ''} en curso sin plan de curso`,
-            detail: noPlan.join(', '),
+            detail: lines(noPlanGroups),
             section: 'carreras' as const,
           },
         ]

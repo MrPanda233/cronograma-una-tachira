@@ -50,6 +50,9 @@ export interface Person {
   name: string;
   email?: string; // sin correo = pendiente de confirmar
   link?: string;
+  // Carga académica: códigos de las asignaturas que da, existan o no en el sitio.
+  // Con esto el panel sugiere el asesor al escribir el código de una asignatura.
+  codes?: string[];
 }
 
 export interface Subject {
@@ -340,8 +343,23 @@ function person(value: unknown, path: string): Person {
   if (e) p.email = e;
   const l = url(o.link, `${path} enlace`, true);
   if (l) p.link = l;
+  if (o.codes !== undefined) {
+    const codes = list(o.codes, `${path} carga académica`, 120, (c, at) => pattern(c, at, CODE, 'un código tiene solo números y letras'));
+    // Sin repetidos y en orden, para que se lea fácil.
+    const clean = [...new Set(codes)].sort(byCode);
+    if (clean.length) p.codes = clean;
+  }
   return p;
 }
+
+// Ordena códigos como números cuando lo son: 11 antes que 108.
+export const byCode = (a: string, b: string) => a.localeCompare(b, 'es', { numeric: true });
+
+// Asesores que tienen un código en su carga académica.
+export const advisorsForCode = (people: Person[], code: string) => (code ? people.filter(p => p.codes?.includes(code)) : []);
+
+// Convierte "175-177, 179 / 542" en ['175', '177', '179', '542'].
+export const parseCodes = (text: string) => text.split(/[^0-9A-Za-z]+/).filter(c => c && c.length <= 8);
 
 function subject(value: unknown, path: string): Subject {
   const o = obj(value, path);

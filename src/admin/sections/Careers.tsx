@@ -1,7 +1,18 @@
 // Carreras, semestres y asignaturas. Al cambiar un código, las entregas del cronograma lo siguen.
-import { useRef, useState } from 'react';
-import { ChevronDown, ExternalLink, Pencil, Plus } from 'lucide-react';
-import { CAREER_ICONS, COLOR_NAMES, driveId, planViewUrl, type Career, type SiteContent, type Subject } from '../../../shared/content';
+import { useId, useRef, useState, type KeyboardEvent } from 'react';
+import { ChevronDown, ExternalLink, Pencil, Plus, UserPlus } from 'lucide-react';
+import {
+  CAREER_ICONS,
+  COLOR_NAMES,
+  advisorsForCode,
+  byCode,
+  driveId,
+  planViewUrl,
+  type Career,
+  type Person,
+  type SiteContent,
+  type Subject,
+} from '../../../shared/content';
 import { COLOR_CLASSES } from '../../lib/colors';
 import { CAREER_ICON, careerIcon } from '../../lib/icons';
 import {
@@ -19,7 +30,9 @@ import {
   Select,
   Text,
   ColorPicker,
+  inputClass,
   move,
+  slugify,
   useDraft,
 } from '../ui';
 
@@ -40,6 +53,180 @@ function dropCareerFromEvaluations(d: SiteContent, careerId: string, code?: stri
 
 const codeInUse = (d: SiteContent, code: string) => d.careers.some(c => c.semesters.some(s => s.subjects.some(x => x.code === code)));
 
+// La misma asignatura ya cargada en otra carrera (o semestre), para copiar sus datos.
+const findSame = (d: SiteContent, code: string, except: Subject) => {
+  for (const c of d.careers) for (const s of c.semesters) for (const x of s.subjects) if (x !== except && x.code === code) return x;
+  return undefined;
+};
+
+interface CodeHit {
+  code: string;
+  name?: string; // si ya está en alguna carrera
+  owners: Person[]; // asesores que la tienen en su carga
+}
+
+// Todos los códigos conocidos: los de la carga académica de cada asesor y los que ya están en el sitio.
+function codeCatalog(d: SiteContent): CodeHit[] {
+  const map = new Map<string, CodeHit>();
+  const hit = (code: string) => map.get(code) ?? (map.set(code, { code, owners: [] }), map.get(code)!);
+  for (const a of d.advisors) for (const code of a.codes ?? []) hit(code).owners.push(a);
+  for (const c of d.careers) for (const s of c.semesters) for (const x of s.subjects) if (x.code && x.name) hit(x.code).name ??= x.name;
+  return [...map.values()].sort((a, b) => byCode(a.code, b.code));
+}
+
+// Campo de código con sugerencias: al elegir uno, la asignatura toma el asesor y los datos que ya se conocen.
+function CodeField({
+  value,
+  onChange,
+  onPick,
+  onBlur,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  onPick: (code: string) => void;
+  onBlur: () => void;
+}) {
+  const { draft } = useDraft();
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const q = value.trim().toLowerCase();
+  const hits = open
+    ? codeCatalog(draft)
+        .filter(h => !q || h.code.toLowerCase().startsWith(q) || (q.length > 2 && h.name?.toLowerCase().includes(q)))
+        .slice(0, 8)
+    : [];
+  const pick = (h: CodeHit) => {
+    setOpen(false);
+    onPick(h.code);
+  };
+  const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (!hits.length) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActive(a => (a + 1) % hits.length);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActive(a => (a - 1 + hits.length) % hits.length);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      pick(hits[Math.min(active, hits.length - 1)]);
+    } else if (e.key === 'Escape') {
+      setOpen(false);
+    }
+  };
+  return (
+    <div className="relative sm:col-span-1">
+      <label htmlFor={id} className="mb-1 block text-sm font-bold text-slate-800">
+        Código
+      </label>
+      <input
+        id={id}
+        value={value}
+        onChange={e => {
+          onChange(e.target.value.replace(/\s/g, ''));
+          setOpen(true);
+          setActive(0);
+        }}
+        onFocus={() => setOpen(true)}
+        onBlur={() => {
+          setOpen(false);
+          onBlur();
+        }}
+        onKeyDown={onKey}
+        maxLength={8}
+        inputMode="numeric"
+        autoComplete="off"
+        role="combobox"
+        aria-expanded={hits.length > 0}
+        aria-controls={`${id}-lista`}
+        aria-autocomplete="list"
+        aria-activedescendant={hits.length ? `${id}-${Math.min(active, hits.length - 1)}` : undefined}
+        className={inputClass}
+      />
+      {hits.length > 0 && (
+        <ul
+          id={`${id}-lista`}
+          role="listbox"
+          aria-label="Códigos conocidos"
+          className="absolute left-0 top-full z-30 mt-1.5 max-h-80 w-[min(22rem,80vw)] overflow-y-auto rounded-xl bg-white p-1 shadow-lg ring-1 ring-slate-200"
+        >
+          {hits.map((h, i) => (
+            <li
+              key={h.code}
+              id={`${id}-${i}`}
+              role="option"
+              aria-selected={i === active}
+              onMouseDown={e => {
+                e.preventDefault(); // que el campo no pierda el foco antes de elegir
+                pick(h);
+              }}
+              onMouseEnter={() => setActive(i)}
+              className={`flex cursor-pointer items-baseline gap-2 rounded-lg px-2.5 py-2 text-sm ${i === active ? 'bg-blue-50' : ''}`}
+            >
+              <span className="w-10 shrink-0 font-bold tabular-nums text-ink">{h.code}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-slate-800">{h.name ?? 'Aún no está en el sitio'}</span>
+                <span className="block truncate text-xs text-slate-500">
+                  {h.owners.length ? h.owners.map(o => o.name).join(' / ') : 'Sin asesor en la carga académica'}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+// Agregar un asesor sin salir de la asignatura. Queda con este código en su carga.
+function NewAdvisor({ code, onDone }: { code: string; onDone: (id: string) => void }) {
+  const { draft, update } = useDraft();
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  if (!open)
+    return (
+      <Button small tone="ghost" Icon={UserPlus} onClick={() => setOpen(true)}>
+        Asesor nuevo
+      </Button>
+    );
+  const ok = name.trim().length > 2 && (!email.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()));
+  const add = () => {
+    const id = slugify(
+      name,
+      draft.advisors.map(a => a.id),
+    );
+    update(d => {
+      const p: Person = { id, name: name.trim() };
+      if (email.trim()) p.email = email.trim();
+      if (code) p.codes = [code];
+      d.advisors.push(p);
+    });
+    onDone(id);
+    setOpen(false);
+    setName('');
+    setEmail('');
+  };
+  return (
+    <div className="mt-2 grid gap-3 rounded-xl bg-white p-3 ring-1 ring-inset ring-slate-200 sm:grid-cols-2">
+      <Text label="Nombre del asesor" value={name} onChange={setName} maxLength={100} placeholder="Prof. Nombre Apellido" />
+      <Text label="Correo" type="email" inputMode="email" value={email} onChange={setEmail} maxLength={120} placeholder="Opcional" />
+      <div className="flex flex-wrap gap-2 sm:col-span-2">
+        <Button small tone="primary" disabled={!ok} onClick={add}>
+          Agregar y elegir
+        </Button>
+        <Button small tone="ghost" onClick={() => setOpen(false)}>
+          Cancelar
+        </Button>
+      </div>
+      <p className="text-xs text-slate-500 sm:col-span-2">
+        Se agrega a Asesores{code ? ` con la ${code} en su carga académica` : ''}. Ahí puedes completar sus datos.
+      </p>
+    </div>
+  );
+}
+
 function SubjectForm({ careerIndex, semIndex, subIndex }: { careerIndex: number; semIndex: number; subIndex: number }) {
   const { draft, update } = useDraft();
   const career = draft.careers[careerIndex];
@@ -49,9 +236,9 @@ function SubjectForm({ careerIndex, semIndex, subIndex }: { careerIndex: number;
     update(d => recipe(d.careers[careerIndex].semesters[semIndex].subjects[subIndex], d));
 
   // Si cambia el código, las entregas y el color de esa asignatura se mudan al código nuevo.
-  const commitCode = () => {
+  const commitCode = (next?: string) => {
     const before = codeAtStart.current;
-    const after = subject.code.trim();
+    const after = (next ?? subject.code).trim();
     if (!after || after === before) return;
     update(d => {
       d.evaluations.forEach(e => {
@@ -65,21 +252,97 @@ function SubjectForm({ careerIndex, semIndex, subIndex }: { careerIndex: number;
     codeAtStart.current = after;
   };
 
+  // Elegir un código conocido completa lo que falte: asesor según la carga académica y,
+  // si la asignatura ya está en otra carrera, su nombre, U.C., prelación, plan y corrector.
+  const pickCode = (code: string) => {
+    update(d => {
+      const s = d.careers[careerIndex].semesters[semIndex].subjects[subIndex];
+      s.code = code;
+      const same = findSame(d, code, s);
+      const owners = advisorsForCode(d.advisors, code);
+      if (same) {
+        if (!s.name.trim()) s.name = same.name;
+        if (!s.prereq && same.prereq) s.prereq = same.prereq;
+        if (!s.plan && same.plan) s.plan = same.plan;
+        if (!s.central && same.central) s.central = same.central;
+        if (same.byLink) s.byLink = true;
+        s.uc = same.uc;
+      }
+      if (owners.length && !owners.some(o => o.id === s.advisor)) s.advisor = (owners.find(o => o.id === same?.advisor) ?? owners[0]).id;
+      else if (!owners.length && same && !d.advisors.some(a => a.id === s.advisor)) s.advisor = same.advisor;
+    });
+    commitCode(code);
+  };
+
+  const code = subject.code.trim();
+  const owners = advisorsForCode(draft.advisors, code);
+  const chosen = draft.advisors.find(a => a.id === subject.advisor);
+  const advisorOptions = [
+    ...owners.map(a => ({ value: a.id, label: a.name, hint: a.email ?? 'Correo por confirmar', group: `Dan la ${code} según su carga` })),
+    ...draft.advisors
+      .filter(a => !owners.includes(a))
+      .map(a => ({
+        value: a.id,
+        label: a.name,
+        hint: a.email ?? 'Correo por confirmar',
+        group: owners.length ? 'Otros asesores' : undefined,
+      })),
+  ];
+  const advisorHint =
+    !code || !chosen ? (
+      'Escribe el código y se sugiere el asesor según su carga académica.'
+    ) : owners.some(o => o.id === chosen.id) ? (
+      `Coincide con su carga académica. ${chosen.email ? `Correo: ${chosen.email}` : 'Correo por confirmar.'}`
+    ) : owners.length ? (
+      <span className="text-amber-900">
+        Según la carga académica, la {code} la da {owners.map(o => o.name).join(' o ')}.{' '}
+        <button
+          type="button"
+          className="font-bold text-brand-700 underline underline-offset-2"
+          onClick={() =>
+            set(s => {
+              s.advisor = owners[0].id;
+            })
+          }
+        >
+          Usar a {owners[0].name}
+        </button>
+      </span>
+    ) : (
+      <span>
+        Nadie tiene la {code} en su carga académica.{' '}
+        <button
+          type="button"
+          className="font-bold text-brand-700 underline underline-offset-2"
+          onClick={() =>
+            update(d => {
+              const a = d.advisors.find(x => x.id === chosen.id);
+              if (a) a.codes = [...new Set([...(a.codes ?? []), code])].sort(byCode);
+            })
+          }
+        >
+          Agregarla a la carga de {chosen.name}
+        </button>
+      </span>
+    );
+
   const planId = subject.plan ? driveId(subject.plan) : '';
   return (
     <div className="grid gap-4 rounded-xl bg-slate-50 p-4 ring-1 ring-inset ring-slate-200 sm:grid-cols-6">
-      <Text
-        label="Código"
-        className="sm:col-span-1"
+      <CodeField
         value={subject.code}
         onChange={v =>
           set(s => {
-            s.code = v.replace(/\s/g, '');
+            s.code = v;
           })
         }
-        onBlur={commitCode}
-        maxLength={8}
-        inputMode="numeric"
+        onPick={pickCode}
+        onBlur={() => {
+          // Escrito a mano un código conocido: se completa igual que si se eligiera de la lista.
+          const typed = subject.code.trim();
+          if (typed && typed !== codeAtStart.current && codeCatalog(draft).some(h => h.code === typed)) pickCode(typed);
+          else commitCode();
+        }}
       />
       <Text
         label="Nombre"
@@ -103,19 +366,30 @@ function SubjectForm({ careerIndex, semIndex, subIndex }: { careerIndex: number;
           })
         }
       />
-      <Select
-        label="Asesor"
-        className="sm:col-span-3"
-        value={subject.advisor}
-        onChange={v =>
-          set(s => {
-            s.advisor = v;
-          })
-        }
-        placeholder={draft.advisors.some(a => a.id === subject.advisor) ? undefined : 'Elige un asesor'}
-        options={draft.advisors.map(a => ({ value: a.id, label: a.email ? a.name : `${a.name} (sin correo)` }))}
-        hint="Si no está en la lista, agrégalo en Asesores."
-      />
+      <div className="min-w-0 sm:col-span-3">
+        <Select
+          label="Asesor"
+          value={subject.advisor}
+          onChange={v =>
+            set(s => {
+              s.advisor = v;
+            })
+          }
+          placeholder={chosen ? undefined : 'Elige un asesor'}
+          options={advisorOptions}
+          hint={advisorHint}
+        />
+        <div className="mt-1">
+          <NewAdvisor
+            code={code}
+            onDone={id =>
+              set(s => {
+                s.advisor = id;
+              })
+            }
+          />
+        </div>
+      </div>
       <Select
         label="Corrige en nivel central"
         className="sm:col-span-3"
@@ -240,7 +514,8 @@ function SemesterBlock({
 
   const addSubject = () => {
     update(d => {
-      d.careers[careerIndex].semesters[semIndex].subjects.push({ code: '', name: '', uc: 3, advisor: d.advisors[0]?.id ?? '' });
+      // Sin asesor: al escribir el código se sugiere el de la carga académica.
+      d.careers[careerIndex].semesters[semIndex].subjects.push({ code: '', name: '', uc: 3, advisor: '' });
     });
     setEditing(semester.subjects.length);
   };

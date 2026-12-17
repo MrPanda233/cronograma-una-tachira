@@ -31,6 +31,7 @@ import { Clock } from './Greeting';
 import { EXPIRED_ELSEWHERE, SessionGuard } from './SessionGuard';
 import { Drawer, DrawerGroup, DrawerItem } from '../components/Drawer';
 import { Button, DraftContext, Text, type DraftApi } from './ui';
+import { mergeContent } from './merge';
 
 const Overview = lazyPage(() => import('./sections/Overview'));
 const General = lazyPage(() => import('./sections/General'));
@@ -117,11 +118,11 @@ function Login({ onIn, onForgot, notice }: { onIn: (user: AdminUser, note?: stri
     setBusy(true);
     setError('');
     try {
-      const { user, closedOthers } = await api<{ user: AdminUser; closedOthers?: number }>('login', {
+      const { user } = await api<{ user: AdminUser }>('login', {
         method: 'POST',
         body: { username: username.trim(), password, ...captcha },
       });
-      onIn(user, closedOthers ? 'Se cerró tu sesión en el otro dispositivo: solo puede haber una abierta.' : undefined);
+      onIn(user);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo entrar.');
       setPassword('');
@@ -304,7 +305,8 @@ function Dashboard({ user, onOut, note }: { user: AdminUser; onOut: (reason?: st
   const [loadError, setLoadError] = useState('');
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
-  const [conflict, setConflict] = useState(false);
+  // Otro administrador guardó y tocamos lo mismo: qué partes chocaron.
+  const [conflict, setConflict] = useState<{ parts: string[] } | null>(null);
   const [toast, setToast] = useState<ToastState>(null);
   const toastTimer = useRef(0);
 
@@ -316,7 +318,7 @@ function Dashboard({ user, onOut, note }: { user: AdminUser; onOut: (reason?: st
 
   const dirtyRef = useRef<{ base: number; draft: SiteContent } | null>(null);
 
-  // Sesión cerrada (por inactividad, por entrar desde otro dispositivo o vencida): los cambios sin guardar
+  // Sesión cerrada (por inactividad, cerrada desde otro dispositivo o vencida): los cambios sin guardar
   // quedan en este navegador y se recuperan al volver a entrar.
   const expire = useCallback(
     (reason = EXPIRED_ELSEWHERE) => {
@@ -344,7 +346,7 @@ function Dashboard({ user, onOut, note }: { user: AdminUser; onOut: (reason?: st
       const { content } = await api<{ content: SiteContent }>('content');
       setSaved(content);
       setDraft(content);
-      setConflict(false);
+      setConflict(null);
       setSaveError('');
       const rescued = sessionStorage.getItem(RESCUE_KEY);
       if (rescued) {
@@ -382,6 +384,31 @@ function Dashboard({ user, onOut, note }: { user: AdminUser; onOut: (reason?: st
     dirtyRef.current = dirty && saved && draft ? { base: saved.version, draft } : null;
   }, [dirty, saved, draft]);
 
+  // Si otro administrador guarda y aquí no hay cambios pendientes, el panel se pone al día solo.
+  // Usa la ruta pública con ETag: si nada cambió, la respuesta es un 304 vacío.
+  const etag = useRef('');
+  useEffect(() => {
+    if (dirty || !saved) return;
+    let stop = false;
+    const check = async () => {
+      if (document.hidden) return;
+      try {
+        const res = await fetch('/api/content', { headers: etag.current ? { 'If-None-Match': etag.current } : {}, cache: 'no-store' });
+        etag.current = res.headers.get('etag') ?? etag.current;
+        if (!stop && res.status === 200 && etag.current !== `"c${saved.version}"`) void load();
+      } catch {
+        // Sin conexión: se intenta en la próxima vuelta.
+      }
+    };
+    const timer = window.setInterval(() => void check(), 30_000);
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      stop = true;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, [dirty, saved, load]);
+
   // Aviso del navegador si se intenta cerrar con cambios sin guardar.
   useEffect(() => {
     if (!dirty) return;
@@ -404,14 +431,33 @@ function Dashboard({ user, onOut, note }: { user: AdminUser; onOut: (reason?: st
     setSaved(content);
     setDraft(content);
     setSaveError('');
-    setConflict(false);
+    setConflict(null);
   }, []);
 
-  const save = async () => {
+  const put = (baseVersion: number, content: SiteContent) =>
+    api<{ content: SiteContent }>('content', { method: 'PUT', body: { baseVersion, content } }).then(r => r.content);
+
+  // Si otro administrador guardó mientras yo editaba, se juntan los cambios: lo que tocó cada uno
+  // se respeta. Solo si los dos cambiamos lo mismo se pregunta qué hacer.
+  // choice: qué hacer en las partes que chocaron (sin elegir todavía, quedarme con lo mío o con lo del otro).
+  const saveMerged = async (base: SiteContent, mine: SiteContent, theirs: SiteContent, choice?: 'mine' | 'theirs') => {
+    const { merged, clashes } = mergeContent(base, mine, theirs, choice === 'mine');
+    if (clashes.length && !choice) {
+      setConflict({ parts: clashes });
+      setSaveError(`Otro administrador guardó cambios en lo mismo que tú: ${clashes.join(', ')}.`);
+      return;
+    }
+    validateContent(structuredClone(merged));
+    const content = await put(theirs.version, merged);
+    replaceContent(content);
+    notify(`Guardado junto con los cambios del otro administrador (versión ${content.version}).`);
+  };
+
+  const save = async (choice?: 'mine' | 'theirs') => {
     if (!draft || !saved) return;
     // La misma revisión que hace el servidor, para avisar antes de enviar.
     try {
-      validateContent(draft);
+      validateContent(structuredClone(draft));
     } catch (err) {
       setSaveError(err instanceof ContentError ? `Revisa esto: ${err.message}` : 'Hay datos que no son válidos.');
       return;
@@ -419,19 +465,28 @@ function Dashboard({ user, onOut, note }: { user: AdminUser; onOut: (reason?: st
     setSaving(true);
     setSaveError('');
     try {
-      const { content } = await api<{ content: SiteContent }>('content', {
-        method: 'PUT',
-        body: { baseVersion: saved.version, content: draft },
-      });
-      replaceContent(content);
-      notify(`Guardado. Ya se ve en el sitio (versión ${content.version}).`);
+      if (conflict) {
+        // Se vuelve a pedir lo guardado, por si el otro guardó otra vez mientras se elegía.
+        const { content: theirs } = await api<{ content: SiteContent }>('content');
+        await saveMerged(saved, draft, theirs, choice);
+        return;
+      }
+      try {
+        const content = await put(saved.version, draft);
+        replaceContent(content);
+        notify(`Guardado. Ya se ve en el sitio (versión ${content.version}).`);
+      } catch (err) {
+        if (!(err instanceof ApiError && err.status === 409)) throw err;
+        const { content: theirs } = await api<{ content: SiteContent }>('content');
+        await saveMerged(saved, draft, theirs);
+      }
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         expire();
         return;
       }
-      if (err instanceof ApiError && err.status === 409) setConflict(true);
-      setSaveError(err instanceof Error ? err.message : 'No se pudo guardar.');
+      if (err instanceof ContentError) setSaveError(`No se pudieron juntar los cambios: ${err.message}`);
+      else setSaveError(err instanceof Error ? err.message : 'No se pudo guardar.');
     } finally {
       setSaving(false);
     }
@@ -574,7 +629,10 @@ function Dashboard({ user, onOut, note }: { user: AdminUser; onOut: (reason?: st
       </header>
 
       <div className="mx-auto flex max-w-7xl gap-6 px-4 pb-36 pt-6 sm:px-6">
-        <nav aria-label="Secciones del panel" className="sticky top-20 hidden h-fit w-56 shrink-0 lg:block">
+        <nav
+          aria-label="Secciones del panel"
+          className="sticky top-20 hidden max-h-[calc(100dvh-6rem)] w-56 shrink-0 self-start overflow-y-auto overscroll-contain pb-4 [scrollbar-width:thin] lg:block"
+        >
           {navGroups}
         </nav>
 
@@ -624,7 +682,14 @@ function Dashboard({ user, onOut, note }: { user: AdminUser; onOut: (reason?: st
           <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
             <div className="min-w-0 text-sm" role="status">
               {saveError ? (
-                <p className="font-bold text-red-800">{saveError}</p>
+                <p className="font-bold text-red-800">
+                  {saveError}
+                  {conflict && (
+                    <span className="block font-normal text-slate-600">
+                      Todo lo demás se junta solo. Elige qué queda en esas partes y se guarda.
+                    </span>
+                  )}
+                </p>
               ) : (
                 <p className="font-bold text-ink">
                   Tienes cambios sin guardar. <span className="font-normal text-slate-600">Nadie los ve hasta que guardes.</span>
@@ -633,9 +698,14 @@ function Dashboard({ user, onOut, note }: { user: AdminUser; onOut: (reason?: st
             </div>
             <div className="flex shrink-0 gap-2">
               {conflict ? (
-                <Button tone="primary" onClick={() => void load()}>
-                  Recargar la versión nueva
-                </Button>
+                <>
+                  <Button disabled={saving} onClick={() => void save('theirs')}>
+                    Dejar lo del otro ahí
+                  </Button>
+                  <Button tone="primary" Icon={Save} busy={saving} onClick={() => void save('mine')}>
+                    Dejar lo mío ahí
+                  </Button>
+                </>
               ) : (
                 <>
                   <Button
