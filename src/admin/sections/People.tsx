@@ -156,7 +156,6 @@ function PersonRow({
   // Asignaturas que le pusiste en el sitio pero no están en su carga.
   const notInLoad = isAdvisor && codes.length ? used.filter(u => !codes.includes(u.code)) : [];
   const others = isAdvisor ? heldByOthers(draft, p) : [];
-  const notOnSite = codes.filter(c => !draft.careers.some(k => k.semesters.some(s => s.subjects.some(x => x.code === c))));
   const warnings = notInLoad.length + others.length;
   const set = (recipe: (x: Person) => void) => update(d => recipe(d[listKey][index]));
 
@@ -304,12 +303,6 @@ function PersonRow({
                   </div>
                 ))}
               </dl>
-            )}
-            {isAdvisor && notOnSite.length > 0 && (
-              <p className="mt-2 text-xs leading-relaxed text-slate-500">
-                De su carga no están en el sitio ({notOnSite.length}): {notOnSite.join(', ')}. Aparecen como sugerencia al crear esas
-                asignaturas.
-              </p>
             )}
           </div>
 
