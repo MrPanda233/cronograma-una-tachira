@@ -390,7 +390,10 @@ function semester(value: unknown, path: string): SemesterGroup {
   const s: SemesterGroup = {
     id: pattern(o.id, `${path} identificador`, /^[A-Za-z0-9-]{1,12}$/, 'usa letras, números o guiones, por ejemplo I o ELE', 12),
     label: text(o.label, `${path} nombre`, 60),
-    subjects: list(o.subjects, `${path} asignaturas`, 40, subject),
+    subjects: list(o.subjects, `${path} asignaturas`, 40, (item, at) => {
+      const code = typeof (item as { code?: unknown })?.code === 'string' ? (item as { code: string }).code.trim() : '';
+      return subject(item, code ? `${path} › asignatura ${code}` : at);
+    }),
   };
   const note = optText(o.note, `${path} nota`, 400, true);
   if (note) s.note = note;
@@ -408,7 +411,16 @@ function career(value: unknown, path: string): Career {
     totalUC: int(o.totalUC, `${path} U.C. totales`, 0, 400),
     maxUC: int(o.maxUC, `${path} máximo de U.C.`, 0, 60),
     activeSemester: text(o.activeSemester, `${path} semestre en curso`, 12),
-    semesters: list(o.semesters, `${path} semestres`, 20, semester, 1),
+    semesters: list(
+      o.semesters,
+      `${path} semestres`,
+      20,
+      (item, at) => {
+        const label = typeof (item as { label?: unknown })?.label === 'string' ? (item as { label: string }).label.trim() : '';
+        return semester(item, label ? `${path} › ${label}` : at);
+      },
+      1,
+    ),
   };
   const folder = url(o.plansFolder, `${path} carpeta de planes`, true);
   if (folder) c.plansFolder = folder;
@@ -529,7 +541,16 @@ export function validateContent(value: unknown): SiteContent {
         : {}),
     },
     colors: {},
-    careers: list(o.careers, 'Carreras', 30, career, 1),
+    careers: list(
+      o.careers,
+      'Carreras',
+      30,
+      (item, at) => {
+        const id = typeof (item as { id?: unknown })?.id === 'string' ? (item as { id: string }).id.trim() : '';
+        return career(item, id ? `Carrera ${id}` : at);
+      },
+      1,
+    ),
     advisors: list(o.advisors, 'Asesores', 300, person),
     central: list(o.central, 'Correctores de nivel central', 300, person),
     evaluations: list(o.evaluations, 'Cronograma', 500, evaluation),
