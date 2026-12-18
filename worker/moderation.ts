@@ -18,6 +18,8 @@ const BANNED = [
   'hijueputa',
   'hijoputa',
   'hijodeputa',
+  'hijoeputa',
+  'jueputa',
   'hdp',
   'mamaguevo',
   'mamaguebo',
@@ -103,6 +105,27 @@ const BANNED = [
   'asshole',
   'dick',
   'pussy',
+  // Abreviaturas y formas cortas
+  'ptm',
+  'ctm',
+  'csm',
+  'hpta',
+  'hpt',
+  'mrd',
+  'vrga',
+  'vrg',
+  'gvn',
+  'pndj',
+  'ql',
+  'qlo',
+  'mariko',
+  'marikon',
+  'marikas',
+  'fck',
+  'fuk',
+  'fuq',
+  'fking',
+  'stfu',
   // Español de otros países (México, Argentina, Chile, Colombia, España)
   'malnacido',
   'malnacida',
@@ -204,7 +227,51 @@ const BANNED = [
   'schlampe',
 ];
 
-const LEET: Record<string, string> = { '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't', '@': 'a', $: 's' };
+// Números y signos que se usan en lugar de letras.
+const LEET: Record<string, string> = {
+  '0': 'o',
+  '1': 'i',
+  '3': 'e',
+  '4': 'a',
+  '5': 's',
+  '6': 'g',
+  '7': 't',
+  '8': 'b',
+  '9': 'g',
+  '@': 'a',
+  $: 's',
+  '!': 'i',
+  '|': 'i',
+  '€': 'e',
+  '+': 't',
+};
+// Letras griegas y cirílicas que se ven iguales a las latinas (рuta con "р" rusa).
+const LOOKALIKE: Record<string, string> = {
+  а: 'a',
+  е: 'e',
+  о: 'o',
+  р: 'p',
+  с: 'c',
+  у: 'y',
+  х: 'x',
+  к: 'k',
+  м: 'm',
+  т: 't',
+  в: 'b',
+  н: 'h',
+  і: 'i',
+  ј: 'j',
+  α: 'a',
+  ε: 'e',
+  ι: 'i',
+  κ: 'k',
+  ν: 'v',
+  ο: 'o',
+  ρ: 'p',
+  τ: 't',
+  υ: 'u',
+  χ: 'x',
+};
 
 const collapse = (word: string) => word.replace(/(.)\1+/g, '$1');
 
@@ -212,15 +279,20 @@ const BANNED_RAW = new Set(BANNED);
 // Las palabras con letras dobles (perra, zorra) no entran aquí: colapsadas serían "pera" o "zora".
 const BANNED_COLLAPSED = new Set(BANNED.filter(w => collapse(w) === w));
 
-// Convierte el texto en palabras comparables, deshaciendo trucos como "p u t a", "m1erda" o "puuuta".
-export function tokens(text: string): string[] {
-  const clean = text
+const normalize = (text: string) =>
+  text
     .toLowerCase()
+    .replace(/[\u0370-\u03ff\u0400-\u04ff]/g, c => LOOKALIKE[c] ?? c)
     .replace(/ñ/g, 'ny')
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[013457@$]/g, c => LEET[c]);
-  const words = clean.split(/[^a-z]+/).filter(Boolean);
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[0-9@$!|€+]/g, c => LEET[c] ?? c);
+
+// Convierte el texto en palabras comparables, deshaciendo trucos como "p u t a", "m1erda" o "puuuta".
+export function tokens(text: string): string[] {
+  const words = normalize(text)
+    .split(/[^a-z]+/)
+    .filter(Boolean);
 
   const joined: string[] = [];
   let run = '';
@@ -239,7 +311,23 @@ export function tokens(text: string): string[] {
   return joined;
 }
 
-export const hasBannedWord = (text: string) => tokens(text).some(w => BANNED_RAW.has(w) || BANNED_COLLAPSED.has(collapse(w)));
+const isBanned = (w: string) => BANNED_RAW.has(w) || BANNED_COLLAPSED.has(collapse(w));
+
+// Palabras escritas con asteriscos en medio (p*ta, f*ck): cada * vale por una o dos letras.
+const BANNED_LIST = [...BANNED_RAW];
+const starred = (text: string) =>
+  (normalize(text).match(/[a-z]+(?:\*+[a-z]*)+/g) ?? [])
+    .filter(w => w.replace(/\*/g, '').length >= 2)
+    .some(w => {
+      const re = new RegExp(`^${w.replace(/\*+/g, '[a-z]{1,2}')}$`);
+      return BANNED_LIST.some(b => re.test(b));
+    });
+
+export const hasBannedWord = (text: string) => {
+  // También se juntan las partes separadas por punto, guion o guion bajo dentro de una palabra (pu-ta, ma.ma.gue.vo).
+  const joined = text.replace(/(?<=\S)[.\-_·]+(?=\S)/g, '');
+  return [text, joined].some(t => tokens(t).some(w => isBanned(w) || (w.includes('v') && isBanned(w.replace(/v/g, 'u'))))) || starred(text);
+};
 
 const LINK =
   /(https?:\/\/|www\.|[a-z0-9-]+\.(com|net|org|ve|edu|gov|info|io|co|ly|app|xyz|site|online|click|link|top|shop|store)\b|t\.me\/|wa\.me\/|@[a-z0-9_])/i;
