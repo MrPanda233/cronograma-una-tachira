@@ -8,6 +8,7 @@ import {
   isoWeek,
   activeSubjects,
   lapsoList,
+  withAutoLapso,
   lapsoOf,
   type LapsoRange,
   type Career,
@@ -45,7 +46,8 @@ export interface ContentApi {
   semesterLabel: string | null; // semestre en curso, si todas las carreras van por el mismo
 }
 
-export function buildApi(content: SiteContent): ContentApi {
+export function buildApi(saved: SiteContent): ContentApi {
+  const content = withAutoLapso(saved);
   const tspDays = Math.ceil(content.lapso.tspHours / 24);
   // Las entregas ocultas no salen en el sitio, pero cuentan como fechas cargadas.
   const allEvaluations = content.evaluations

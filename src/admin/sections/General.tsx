@@ -1,6 +1,5 @@
 import { Plus } from 'lucide-react';
-import { lapsoList, lapsoOf, type LapsoRange, type SiteContent } from '../../../shared/content';
-import { getCaracasDateKey } from '../../lib/dates';
+import { autoLapsoId, caracasToday, lapsoList, lapsoOf, type LapsoRange, type SiteContent } from '../../../shared/content';
 import { DateField } from '../DateField';
 import { Badge, Button, DeleteButton, LongText, NumberField, Panel, SectionTitle, Select, Text, useDraft } from '../ui';
 
@@ -34,9 +33,9 @@ function overlapProblem(list: LapsoRange[]) {
 }
 
 // Estado de un lapso según sus fechas y el día de hoy en Venezuela.
-type LapsoState = 'terminó' | 'en curso' | 'próximo';
+type LapsoState = 'finalizado' | 'en curso' | 'próximo';
 const stateOf = (l: LapsoRange, today: string): LapsoState =>
-  l.end && l.end < today ? 'terminó' : l.start && l.start > today ? 'próximo' : 'en curso';
+  l.end && l.end < today ? 'finalizado' : l.start && l.start > today ? 'próximo' : 'en curso';
 
 // 2027-02-10 -> "10 feb. 2027"
 const shortDay = (iso: string) =>
@@ -55,20 +54,20 @@ function Lapsos() {
   const ids = list.map(l => l.id);
   const repeated = ids.find((id, i) => ids.indexOf(id) !== i);
   const problem = repeated ? `El lapso ${repeated} está repetido.` : overlapProblem(list);
-  const today = getCaracasDateKey(new Date());
-  const shown = list.find(l => l.id === lapso.id);
-  const shownOver = shown ? stateOf(shown, today) === 'terminó' : false;
-  // Si el que ven los estudiantes ya cerró: el que está corriendo hoy o, si no hay, el próximo en empezar.
-  const running = list.find(l => l.id !== lapso.id && stateOf(l, today) === 'en curso');
-  const upcoming = [...list].filter(l => stateOf(l, today) === 'próximo').sort((a, b) => (a.start ?? '').localeCompare(b.start ?? ''))[0];
-  const nextOne = shownOver ? (running ?? upcoming) : undefined;
-
-  const switchTo = (id: string) =>
-    update(d => {
-      const items = lapsosOf(d);
-      d.lapso.id = id;
-      d.lapso.end = items.find(l => l.id === id)?.end ?? null;
-    });
+  const today = caracasToday();
+  const autoId = autoLapsoId(draft, today);
+  const shown = list.find(l => l.id === autoId);
+  const shownState = shown ? stateOf(shown, today) : 'en curso';
+  const next = [...list].filter(l => stateOf(l, today) === 'próximo').sort((a, b) => (a.start ?? '').localeCompare(b.start ?? ''))[0];
+  const status = !shown
+    ? ''
+    : shownState === 'finalizado'
+      ? next
+        ? `Finalizado el ${shortDay(shown.end!)}. El sitio pasa solo al ${next.id} el ${shortDay(next.start!)}.`
+        : `Finalizado el ${shortDay(shown.end!)}. Agrega el lapso siguiente con su inicio y el sitio pasará solo.`
+      : shown.end
+        ? `En curso hasta el ${shortDay(shown.end)}.`
+        : 'En curso. Ponle fecha de cierre para que el sitio sepa cuándo termina.';
 
   const edit = (index: number, change: (l: LapsoRange, d: SiteContent) => void) =>
     update(d => {
@@ -98,13 +97,16 @@ function Lapsos() {
       }
     >
       <div className="mb-5 grid gap-4 sm:grid-cols-2">
-        <Select
-          label="Lapso en curso"
-          value={lapso.id}
-          options={list.map(l => ({ value: l.id, label: l.id }))}
-          onChange={switchTo}
-          hint="El que ven primero los estudiantes. Se cambia a mano cuando sale el cronograma nuevo; el semestre de cada carrera se cambia en Carreras."
-        />
+        <div>
+          <p className="mb-1 text-sm font-bold text-slate-800">Lapso en curso</p>
+          <div className="flex min-h-11 items-center gap-2 rounded-xl bg-slate-50 px-3 ring-1 ring-inset ring-slate-200">
+            <span className="font-bold tabular-nums text-ink">{autoId}</span>
+            {shownState === 'finalizado' ? <Badge>Finalizado</Badge> : <Badge tone="green">En curso</Badge>}
+          </div>
+          <p className="mt-1 text-xs leading-relaxed text-slate-500">
+            {status} Se elige solo por las fechas; el semestre de cada carrera se cambia en Carreras.
+          </p>
+        </div>
         <NumberField
           label="Horas para entregar un TSP"
           value={lapso.tspHours}
@@ -119,31 +121,9 @@ function Lapsos() {
         />
       </div>
 
-      {shownOver && shown && (
-        <div
-          className={`mb-4 flex flex-wrap items-center gap-3 rounded-xl px-3 py-2.5 text-sm ring-1 ring-inset ${
-            running ? 'bg-amber-50 text-amber-950 ring-amber-200' : 'bg-slate-50 text-slate-700 ring-slate-200'
-          }`}
-        >
-          <p className="min-w-0 flex-1">
-            El {shown.id} terminó el {shortDay(shown.end!)}. Los estudiantes lo siguen viendo, con el aviso de que terminó,
-            {nextOne
-              ? running
-                ? ` aunque el ${running.id} ya empezó.`
-                : ` hasta que pases al ${nextOne.id} (empieza el ${shortDay(nextOne.start!)}).`
-              : ' hasta que agregues y elijas el lapso siguiente.'}
-          </p>
-          {nextOne && (
-            <Button small tone={running ? 'primary' : 'secondary'} onClick={() => switchTo(nextOne.id)}>
-              {running ? `Pasar al ${nextOne.id}` : `Pasar ya al ${nextOne.id}`}
-            </Button>
-          )}
-        </div>
-      )}
-
       <ul className="divide-y divide-slate-100 rounded-xl ring-1 ring-slate-200">
         {list.map((l, i) => {
-          const isCurrent = l.id === lapso.id;
+          const isCurrent = l.id === autoId;
           const state = stateOf(l, today);
           const count = counts.get(l.id) ?? 0;
           return (
@@ -182,7 +162,7 @@ function Lapsos() {
               />
               <div className="flex min-h-11 flex-wrap items-center gap-2 sm:justify-end">
                 {isCurrent && <Badge tone="blue">En el sitio</Badge>}
-                {state === 'terminó' && <Badge>Terminó</Badge>}
+                {state === 'finalizado' && <Badge>Finalizado</Badge>}
                 {state === 'en curso' && <Badge tone="green">En curso</Badge>}
                 {state === 'próximo' && <Badge>Empieza {shortDay(l.start!)}</Badge>}
                 <Badge>{count === 1 ? '1 entrega' : `${count} entregas`}</Badge>

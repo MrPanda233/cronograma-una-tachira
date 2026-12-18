@@ -195,6 +195,26 @@ export const lapsoList = (content: Pick<SiteContent, 'lapso' | 'lapsos'>): Lapso
   return [...list].sort((a, b) => b.id.localeCompare(a.id));
 };
 
+// Hoy en Venezuela como YYYY-MM-DD.
+export const caracasToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Caracas' }).format(new Date());
+
+// El lapso en curso sale de las fechas: el último que ya empezó. Si ese ya cerró, sigue siendo el del sitio
+// (como finalizado) hasta que llegue el inicio del siguiente lapso registrado.
+export const autoLapsoId = (content: Pick<SiteContent, 'lapso' | 'lapsos'>, today = caracasToday()): string => {
+  const list = lapsoList(content);
+  const byStart = (a: LapsoRange, b: LapsoRange) => (a.start ?? '').localeCompare(b.start ?? '');
+  const started = list.filter(l => !l.start || l.start <= today).sort(byStart);
+  return (started.at(-1) ?? [...list].sort(byStart)[0])?.id ?? content.lapso.id;
+};
+
+// El mismo contenido con el lapso en curso ya calculado por fecha.
+export const withAutoLapso = <T extends Pick<SiteContent, 'lapso' | 'lapsos'>>(content: T, today?: string): T => {
+  const id = autoLapsoId(content, today);
+  if (id === content.lapso.id) return content;
+  const range = lapsoList(content).find(l => l.id === id);
+  return { ...content, lapso: { ...content.lapso, id, end: range?.end ?? null } };
+};
+
 const inRange = (l: LapsoRange, date: string) => (!l.start || date >= l.start) && (!l.end || date <= l.end);
 
 // Lapso al que pertenece una fecha. Si no cae en ninguno, cuenta como del lapso en curso (así nada se pierde).
@@ -568,9 +588,10 @@ export function validateContent(value: unknown): SiteContent {
     content.colors[code] = oneOf(colorsIn[code], `Color de ${code}`, COLOR_NAMES);
   }
 
-  // Lapsos: sin repetir ni encimarse, y el lapso en curso tiene que estar en la lista.
+  // Lapsos: sin repetir ni encimarse. El lapso en curso se toma de las fechas.
   if (!content.lapsos?.length) content.lapsos = [{ id: content.lapso.id, start: null, end: content.lapso.end }];
   unique(content.lapsos, l => l.id, 'Lapsos', 'El lapso');
+  content.lapso.id = autoLapsoId(content);
   const current = content.lapsos.find(l => l.id === content.lapso.id);
   if (!current) bad('Lapso en curso', `el lapso ${content.lapso.id} no está en la lista de lapsos`);
   content.lapso.end = current!.end;

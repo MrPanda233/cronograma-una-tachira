@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { ArrowRight, CircleCheck, CircleAlert } from 'lucide-react';
 import type { AdminStats } from '../../../shared/admin';
-import { activeSubjects } from '../../../shared/content';
+import { activeSubjects, autoLapsoId, withAutoLapso } from '../../../shared/content';
 import { api, relative } from '../api';
 import type { SectionId } from '../AdminApp';
 import { Greeting } from '../Greeting';
@@ -80,7 +80,7 @@ export default function Overview({
           },
         ]
       : []),
-    ...(!draft.lapso.end
+    ...(!withAutoLapso(draft).lapso.end
       ? [{ text: 'Falta el último día del lapso', detail: 'Sirve para avisar cuándo terminó el semestre.', section: 'general' as const }]
       : []),
     ...(stats && stats.reported > 0
@@ -123,7 +123,7 @@ export default function Overview({
           <Panel title="Sitio">
             <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
               <dt className="text-slate-500">Lapso</dt>
-              <dd className="font-bold tabular-nums">{draft.lapso.id}</dd>
+              <dd className="font-bold tabular-nums">{autoLapsoId(draft)}</dd>
               <dt className="text-slate-500">Carreras</dt>
               <dd className="font-bold tabular-nums">{draft.careers.length}</dd>
               <dt className="text-slate-500">Entregas cargadas</dt>
