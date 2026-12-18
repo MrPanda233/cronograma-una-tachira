@@ -27,7 +27,7 @@ export default function Overview({
 
   // Cosas por completar, calculadas del contenido.
   const noEmail = draft.advisors.filter(a => !a.email);
-  // Agrupadas por carrera: "237: 107, 116, 327" en vez de repetir la carrera en cada código.
+  // Agrupadas por carrera, por ejemplo "237: 107, 116, 327".
   const perCareer = (pick: (c: (typeof draft.careers)[number]) => string[]) =>
     draft.careers.map(c => ({ career: c.id, items: pick(c) })).filter(g => g.items.length > 0);
   const countOf = (groups: { items: string[] }[]) => groups.reduce((n, g) => n + g.items.length, 0);

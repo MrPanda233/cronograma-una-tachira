@@ -1,4 +1,4 @@
-// Novedades: avisos que publica el administrador, como un canal de WhatsApp.
+// Novedades: avisos que publica el administrador.
 // Solo él escribe; los estudiantes leen. Se guardan aparte del contenido y salen al momento.
 
 export const NEWS_MAX = 2000;
@@ -67,7 +67,7 @@ export function cleanNewsBody(value: unknown, withImages = false): { body: strin
 
 export type NewsPart = { kind: 'text'; text: string } | { kind: 'bold'; text: string } | { kind: 'link'; text: string; href: string };
 
-// Formato al estilo WhatsApp: *negrita*, [texto](https://...) y enlaces https sueltos.
+// Formato del texto: *negrita*, [texto](https://...) y enlaces https sueltos.
 // Devuelve piezas de texto; quien las dibuja nunca las interpreta como HTML.
 export function parseNews(text: string): NewsPart[] {
   const parts: NewsPart[] = [];

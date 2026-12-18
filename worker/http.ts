@@ -72,7 +72,7 @@ export const ipOf = (request: Request) => request.headers.get('CF-Connecting-IP'
 // IP cifrada: sirve para limitar intentos sin guardar la IP real.
 export const ipHashOf = async (request: Request, key: CryptoKey) => (await sign(key, `ip|${ipOf(request)}`)).slice(0, 32);
 
-/* ---------- Ajustes que el administrador cambia desde el panel ---------- */
+// Ajustes que el administrador cambia desde el panel
 
 export interface Settings {
   commentsOpen: boolean;

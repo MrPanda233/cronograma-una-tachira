@@ -81,7 +81,7 @@ const sectionFromHash = (): SectionId => {
   return SECTIONS.some(s => s.id === hash) ? (hash as SectionId) : 'inicio';
 };
 
-/* ---------------- Entrada ---------------- */
+// Entrada
 
 function AuthShell({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -278,7 +278,7 @@ function Setup({ me, onIn, onBack }: { me: AdminMe; onIn: (user: AdminUser) => v
   );
 }
 
-/* ---------------- Panel ---------------- */
+// Panel
 
 type ToastState = { id: number; text: string; tone: 'ok' | 'error' } | null;
 

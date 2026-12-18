@@ -4,7 +4,7 @@
 // - Contraseñas con PBKDF2-SHA256 (100.000 vueltas) y sal propia. Nunca se guardan en claro.
 // - Sesión en cookie HttpOnly, Secure y SameSite=Strict, limitada a /api/admin. En la base solo
 //   queda el resumen SHA-256 del token: aunque alguien leyera la base, no podría entrar.
-// - La sesión dura 12 horas y se cierra sola tras 2 horas sin uso.
+// - La sesión dura 8 horas y se cierra sola tras 30 minutos sin uso. Hasta 6 a la vez por cuenta.
 // - 5 intentos fallidos por IP cada 15 minutos, y un tope global por hora contra ataques repartidos.
 // - Todo cambio exige el mismo origen y JSON (sin formularios de otros sitios).
 // - El primer administrador se crea con ADMIN_SETUP_CODE, un secreto guardado en Cloudflare.
@@ -45,8 +45,7 @@ import {
 } from './http';
 
 const ITERATIONS = 100_000; // el máximo que permite Cloudflare Workers
-// Sesión: vence a las 8 h aunque se use, y a los 30 min sin uso. Una sola por cuenta: entrar en un
-// dispositivo cierra la sesión de esa cuenta en los demás.
+// Sesión: vence a las 8 h aunque se use, y a los 30 min sin uso.
 const SESSION_TTL = 8 * HOUR;
 const SESSION_IDLE = 30 * MINUTE;
 // Varias sesiones a la vez por cuenta (computadora, teléfono...). Pasado el tope se cierra la más vieja.
@@ -78,7 +77,7 @@ async function ensureSchema(env: Env) {
   schemaReady = true;
 }
 
-/* ---------------- Contraseñas ---------------- */
+// Contraseñas
 
 const toB64 = (bytes: ArrayBuffer | Uint8Array) => btoa(String.fromCharCode(...new Uint8Array(bytes)));
 const fromB64 = (text: string) => Uint8Array.from(atob(text), c => c.charCodeAt(0));
@@ -112,7 +111,7 @@ function passwordProblem(password: unknown, username: string) {
   return null;
 }
 
-/* ---------------- Sesiones ---------------- */
+// Sesiones
 
 const sha256 = async (text: string) =>
   [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))]
@@ -202,7 +201,7 @@ const log = (env: Env, username: string, action: string, detail = '') =>
     .bind(username, action, detail.slice(0, 300), Date.now())
     .run();
 
-/* ---------------- Intentos de ingreso ---------------- */
+// Intentos de ingreso
 
 async function tooManyAttempts(env: Env, ipHash: string) {
   const now = Date.now();
@@ -241,7 +240,7 @@ async function hasAdmin(env: Env) {
 
 const setupReady = (env: Env) => typeof env.ADMIN_SETUP_CODE === 'string' && env.ADMIN_SETUP_CODE.length >= 16;
 
-/* ---------------- Puerta ---------------- */
+// Puerta
 
 const doorReady = (env: Env) => typeof env.ADMIN_DOOR_KEY === 'string' && env.ADMIN_DOOR_KEY.length >= 16;
 
@@ -279,7 +278,7 @@ export async function handleDoor(request: Request, env: Env, key: CryptoKey) {
   return env.ASSETS.fetch(new Request(url, request));
 }
 
-/* ---------------- Rutas sin sesión ---------------- */
+// Rutas sin sesión
 
 // Captcha propio en la entrada: 6 letras, un solo intento por imagen, y el fallo cuenta como intento fallido.
 async function adminCaptcha(env: Env, key: CryptoKey, data: Record<string, unknown> | null, ipHash: string) {
@@ -368,7 +367,7 @@ async function setup(request: Request, env: Env, key: CryptoKey) {
   return response;
 }
 
-/* ---------------- Comentarios ---------------- */
+// Comentarios
 
 const FILTER_SQL: Record<CommentFilter, string> = {
   todos: `1 = 1`,
@@ -479,7 +478,7 @@ async function moderate(id: string, action: string, env: Env, user: AdminUser) {
   return json({ ok: true });
 }
 
-/* ---------------- Rutas con sesión ---------------- */
+// Rutas con sesión
 
 async function history(env: Env): Promise<HistoryEntry[]> {
   const { results } = await env.DB.prepare(

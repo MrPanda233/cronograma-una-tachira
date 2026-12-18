@@ -21,7 +21,7 @@ import { useContent } from '../content/ContentContext';
 import { Dropdown } from './Dropdown';
 import { Chips, CopyButton, EASE_OUT, SectionHeading, useUi } from './ui';
 
-/* ---------- Conceptos: TP, TSP, MR y plan de curso ---------- */
+// Conceptos: TP, TSP, MR y plan de curso
 
 function StepFlow({ steps }: { steps: { title: string; detail: string }[] }) {
   const id = useId();
@@ -196,7 +196,7 @@ function ConceptExplorer() {
   );
 }
 
-/* ---------- Armador del correo de entrega ---------- */
+// Armador del correo de entrega
 
 const FALLBACK_EVALS = ['TP1', 'TP2', 'TSP1', 'TSP2'];
 
@@ -447,7 +447,7 @@ function EmailBuilder() {
   );
 }
 
-/* ---------- Preguntas frecuentes ---------- */
+// Preguntas frecuentes
 
 function Ext({ href, children }: { href: string; children: ReactNode }) {
   return (

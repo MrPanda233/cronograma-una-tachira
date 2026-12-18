@@ -373,7 +373,7 @@ async function deleteComment(id: string, visitor: Visitor, env: Env) {
   return json({ ok: true, keepPlaceholder: replies > 0 });
 }
 
-// Como en WhatsApp: una sola reacción por persona. Otra emoción la reemplaza; la misma la quita.
+// Una sola reacción por persona: otra emoción la reemplaza y la misma la quita.
 async function setReaction(id: string, request: Request, visitor: Visitor, env: Env) {
   const data = await readJson(request);
   const emoji = data?.emoji;

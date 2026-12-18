@@ -1,4 +1,4 @@
-// Panel de emojis de los comentarios, agrupado como en WhatsApp y Telegram.
+// Panel de emojis de los comentarios.
 import { BookOpen, Hand, Smile, Sparkles, type LucideIcon } from 'lucide-react';
 
 export const EMOJI_GROUPS: { id: string; label: string; Icon: LucideIcon; emojis: string[] }[] = [

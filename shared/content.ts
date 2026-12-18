@@ -1,5 +1,5 @@
 // Contenido editable del sitio. Lo comparten la web, el panel de administración y el servidor.
-// El servidor valida cada cambio con `validateContent` antes de guardarlo: nada llega a la página sin pasar por aquí.
+// El servidor valida cada cambio con `validateContent` antes de guardarlo.
 
 export type EvalKind = 'TP' | 'TSP' | 'OBJ';
 export const EVAL_KINDS: readonly EvalKind[] = ['TP', 'TSP', 'OBJ'];
@@ -169,7 +169,7 @@ export interface SiteContent {
   mistakes: string[];
 }
 
-/* ---------------- Ayudas que usan la web y el panel ---------------- */
+// Ayudas que usan la web y el panel
 
 export const planDownloadUrl = (id: string) => `https://drive.google.com/uc?export=download&id=${id}`;
 export const planViewUrl = (id: string) => `https://drive.google.com/file/d/${id}/view`;
@@ -226,7 +226,7 @@ export function findSubject(content: SiteContent, code: string, careerIds?: stri
 
 export const findPerson = (list: Person[], id: string | undefined) => (id ? list.find(p => p.id === id) : undefined);
 
-/* ---------------- Validación (servidor) ---------------- */
+// Validación (servidor)
 
 export class ContentError extends Error {}
 

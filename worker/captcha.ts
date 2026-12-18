@@ -76,7 +76,7 @@ const randomFloat = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 3
 
 const pick = <T>(items: readonly T[] | string) => items[randomInt(0, items.length - 1)] as T;
 
-/* ---- PNG mínimo (RGB de 8 bits), comprimido con el deflate del propio Worker ---- */
+// PNG mínimo (RGB de 8 bits), comprimido con el deflate del propio Worker.
 
 const CRC_TABLE = (() => {
   const table = new Uint32Array(256);
@@ -137,7 +137,7 @@ async function encodePng(width: number, height: number, rgb: Uint8Array) {
   return btoa(binary);
 }
 
-/* ---- Dibujo: la imagen sale en píxeles, sin las letras escritas en ningún lado ---- */
+// Dibujo de la imagen, píxel a píxel.
 
 class Canvas {
   readonly data: Uint8Array;

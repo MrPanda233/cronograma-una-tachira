@@ -24,7 +24,7 @@ const FORMAT_HINT = (
   </>
 );
 
-/* ---------------- Fotos ---------------- */
+// Fotos
 
 interface Pic {
   key: string;
@@ -172,7 +172,7 @@ function PhotoPicker({ pics: api, label }: { pics: PicsApi; label: string }) {
 const pendingReason = (pics: PicsApi) =>
   pics.uploading ? 'Espera a que terminen de subir las fotos.' : pics.failed ? 'Quita las fotos que no se pudieron subir.' : '';
 
-/* ---------------- Publicar ---------------- */
+// Publicar
 
 function Composer({
   pinnedCount,
@@ -272,7 +272,7 @@ function Composer({
   );
 }
 
-/* ---------------- Avisos publicados ---------------- */
+// Avisos publicados
 
 function PostRow({
   post,

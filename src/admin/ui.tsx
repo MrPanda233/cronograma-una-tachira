@@ -5,7 +5,7 @@ import { COLOR_NAMES, type ColorName, type SiteContent } from '../../shared/cont
 import { COLOR_CLASSES } from '../lib/colors';
 import { Dropdown } from '../components/Dropdown';
 
-/* ---------- Borrador compartido por todas las secciones ---------- */
+// Borrador compartido por todas las secciones
 
 export interface DraftApi {
   draft: SiteContent;
@@ -22,7 +22,7 @@ export function useDraft() {
   return value;
 }
 
-/* ---------- Botones ---------- */
+// Botones
 
 type Tone = 'primary' | 'secondary' | 'danger' | 'ghost';
 
@@ -149,7 +149,7 @@ export function move<T>(list: T[], from: number, to: number) {
   list.splice(to, 0, item);
 }
 
-/* ---------- Campos ---------- */
+// Campos
 
 export const inputClass =
   'min-h-11 w-full rounded-xl bg-white px-3 text-sm text-ink ring-1 ring-inset ring-slate-300 transition-shadow placeholder:text-slate-400 hover:ring-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-600 disabled:bg-slate-50 disabled:text-slate-500';
@@ -325,10 +325,8 @@ export function Select({
   );
 }
 
-/* ---------- Selectores ----------
-   Todos los selectores salen de aquí: listas desplegables (Select, arriba, que usa el Dropdown
-   compartido con el sitio), botones de opción (Segmented) y colores (ColorPicker).
-   Cambiar el estilo en este bloque lo cambia en todo el panel. */
+// Selectores del panel: listas desplegables (Select, arriba, que usa el Dropdown del sitio),
+// botones de opción (Segmented) y colores (ColorPicker). Su estilo se cambia aquí para todo el panel.
 
 const SEGMENT_BASE =
   'inline-flex min-h-11 items-center gap-2 rounded-xl px-3.5 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2';
@@ -481,7 +479,7 @@ export function Check({
   );
 }
 
-/* ---------- Estructura ---------- */
+// Estructura
 
 export function Panel({
   title,

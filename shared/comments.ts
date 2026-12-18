@@ -3,7 +3,7 @@
 export const MAX_BODY = 500;
 export const MIN_BODY = 2;
 export const MIN_FILL_MS = 3000;
-// Como en WhatsApp: un comentario se puede editar durante 15 minutos.
+// Un comentario se puede editar durante 15 minutos.
 export const EDIT_WINDOW_MS = 15 * 60_000;
 
 // Solo se puede comentar con estos nombres: así nadie puede usar un nick obsceno.

@@ -2,7 +2,7 @@
 // - Si hay actividad (tocar, escribir, desplazar), avisa al servidor como mucho una vez por minuto.
 // - Tras 28 minutos sin uso muestra un aviso con cuenta atrás; a los 30 cierra la sesión.
 // - Al volver a la pestaña comprueba si la sesión sigue abierta (pudo cerrarse desde otro dispositivo).
-// El servidor aplica las mismas reglas por su cuenta: esto solo lo hace visible y ordenado.
+// El servidor aplica las mismas reglas por su cuenta; esto solo las muestra en pantalla.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Clock3 } from 'lucide-react';
 import type { AdminMe } from '../../shared/admin';

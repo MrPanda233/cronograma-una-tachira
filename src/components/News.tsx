@@ -1,4 +1,4 @@
-// Pestaña Novedades: avisos al estilo de un canal de WhatsApp. Aquí solo se leen.
+// Pestaña Novedades del sitio. Aquí los avisos solo se leen.
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { ChevronLeft, ChevronRight, Megaphone, Pin, Play, RefreshCw, X } from 'lucide-react';
 import { newsImageUrl, parseNews, videoLink, type NewsImage, type NewsPage, type NewsPost } from '../../shared/news';
@@ -159,7 +159,7 @@ function PhotoViewer({
   );
 }
 
-// Cuadrícula como en WhatsApp: 1 foto a lo ancho, 2 lado a lado, 3 con una grande, 4 en 2x2.
+// Cuadrícula de fotos: 1 a lo ancho, 2 lado a lado, 3 con una grande, 4 en 2x2.
 function PhotoGrid({ photos }: { photos: BubblePhoto[] }) {
   const [open, setOpen] = useState<number | null>(null);
   if (photos.length === 0) return null;
@@ -258,7 +258,7 @@ export function NewsBubble({
   );
 }
 
-/* ---------------- Datos ---------------- */
+// Datos
 
 export interface NewsState {
   page: NewsPage | null;
@@ -371,7 +371,7 @@ export function useNews(): NewsState {
     try {
       localStorage.setItem(SEEN_KEY, String(page.latestId));
     } catch {
-      // Sin almacenamiento local, el aviso de nuevas vuelve a salir. No pasa nada.
+      // Sin almacenamiento local, el aviso de nuevas vuelve a salir.
     }
   }, [page, seen]);
 
@@ -389,7 +389,7 @@ export function useNews(): NewsState {
   };
 }
 
-/* ---------------- Vista ---------------- */
+// Vista
 
 export function News({ news, today }: { news: NewsState; today: string }) {
   const { page, error, loading, markSeen, seenBefore } = news;

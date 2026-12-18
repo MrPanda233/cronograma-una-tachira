@@ -37,7 +37,7 @@ CREATE INDEX IF NOT EXISTS idx_comments_visitor ON comments(visitor, created_at)
 CREATE INDEX IF NOT EXISTS idx_comments_fingerprint ON comments(fingerprint, created_at);
 CREATE INDEX IF NOT EXISTS idx_comments_owner ON comments(owner);
 
--- Una reacción por persona, como en WhatsApp.
+-- Una reacción por persona.
 CREATE TABLE IF NOT EXISTS reactions (
   comment_id TEXT NOT NULL REFERENCES comments(id),
   visitor TEXT NOT NULL,

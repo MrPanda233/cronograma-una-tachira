@@ -118,7 +118,7 @@ export async function handlePublicNews(request: Request, env: Env) {
   });
 }
 
-/* ---------------- Panel ---------------- */
+// Panel
 
 async function pinnedCount(env: Env, exceptId = 0) {
   const row = await env.DB.prepare(`SELECT COUNT(*) AS n FROM news WHERE pinned = 1 AND id != ?`).bind(exceptId).first<{ n: number }>();

@@ -33,7 +33,7 @@ function usage(d: SiteContent, key: ListKey, id: string): Use[] {
   return out;
 }
 
-// Agrupa por carrera: "280: 177, 179, 733" en vez de repetir la carrera en cada código.
+// Agrupa por carrera, por ejemplo "280: 177, 179, 733".
 function byCareer(uses: Use[]) {
   const groups = new Map<string, { career: string; short: string; items: Use[] }>();
   for (const u of uses) {
