@@ -21,6 +21,7 @@ import {
   type CommentFilter,
   type HistoryEntry,
   type LogEntry,
+  type OtherSession,
   type SessionInfo,
 } from '../shared/admin';
 import { ContentError, validateContent } from '../shared/content';
@@ -537,6 +538,17 @@ async function sessions(env: Env, session: Session): Promise<SessionInfo[]> {
   }));
 }
 
+async function otherSessions(env: Env, session: Session): Promise<OtherSession[]> {
+  const now = Date.now();
+  const { results } = await env.DB.prepare(
+    `SELECT s.created_at, s.last_seen, s.agent, a.name FROM admin_sessions s JOIN admins a ON a.username = s.username
+     WHERE s.username != ? AND s.expires_at > ? AND s.last_seen > ? ORDER BY a.name, s.last_seen DESC`,
+  )
+    .bind(session.user.username, now, now - SESSION_IDLE)
+    .all<{ created_at: number; last_seen: number; agent: string; name: string }>();
+  return results.map(r => ({ name: r.name, device: describeDevice(r.agent), createdAt: r.created_at, lastSeen: r.last_seen }));
+}
+
 async function changePassword(request: Request, env: Env, session: Session) {
   const data = await readJson(request);
   const row = await env.DB.prepare(`SELECT pass_hash FROM admins WHERE username = ?`)
@@ -628,7 +640,7 @@ async function authedRoute(request: Request, url: URL, parts: string[], env: Env
     if (section === 'settings') return json(await readSettings(env));
     if (section === 'activity') return json({ activity: await activity(env) });
     if (section === 'stats') return json(await stats(env));
-    if (section === 'sessions') return json({ sessions: await sessions(env, session) });
+    if (section === 'sessions') return json({ sessions: await sessions(env, session), others: await otherSessions(env, session) });
     return fail('No encontrado.', 404);
   }
 

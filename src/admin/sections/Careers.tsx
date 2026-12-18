@@ -991,6 +991,7 @@ export default function Careers() {
       <Segmented
         tabs
         label="Carrera a editar"
+        collapseAfter={3}
         className="mb-5"
         value={index}
         onChange={setSelected}

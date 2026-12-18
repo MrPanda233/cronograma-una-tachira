@@ -338,6 +338,7 @@ const SEGMENT_OFF = 'bg-white text-slate-700 ring-1 ring-inset ring-slate-200 ho
 export type SegmentOption<T extends string | number> = { id: T; label: ReactNode; count?: ReactNode; Icon?: LucideIcon };
 
 // Botones de opción: elegir carrera, filtrar una lista, etc. `tabs` cuando cambia lo que se edita debajo.
+// Con `collapseAfter`, si hay más opciones que ese número se vuelve una lista desplegable (para que no se amontonen).
 export function Segmented<T extends string | number>({
   label,
   value,
@@ -345,6 +346,7 @@ export function Segmented<T extends string | number>({
   onChange,
   tabs = false,
   className = '',
+  collapseAfter,
 }: {
   label: string;
   value: T;
@@ -352,7 +354,24 @@ export function Segmented<T extends string | number>({
   onChange: (id: NoInfer<T>) => void;
   tabs?: boolean;
   className?: string;
+  collapseAfter?: number;
 }) {
+  if (collapseAfter !== undefined && options.length > collapseAfter) {
+    const text = (o: SegmentOption<T>) =>
+      `${typeof o.label === 'string' ? o.label : String(o.id)}${o.count !== undefined && o.count !== '' ? ` (${String(o.count)})` : ''}`;
+    return (
+      <Select
+        label={label}
+        className={`w-full max-w-sm ${className}`}
+        value={String(value)}
+        onChange={v => {
+          const hit = options.find(o => String(o.id) === v);
+          if (hit) onChange(hit.id);
+        }}
+        options={options.map(o => ({ value: String(o.id), label: text(o) }))}
+      />
+    );
+  }
   return (
     <div role={tabs ? 'tablist' : 'group'} aria-label={label} className={`flex flex-wrap gap-2 ${className}`}>
       {options.map(o => {

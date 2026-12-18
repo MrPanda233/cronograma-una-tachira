@@ -57,6 +57,14 @@ export interface SessionInfo {
   current: boolean;
 }
 
+// Sesiones de los demás administradores: solo para ver quién está conectado (no se pueden cerrar desde otra cuenta).
+export interface OtherSession {
+  name: string;
+  device: string;
+  createdAt: number;
+  lastSeen: number;
+}
+
 export interface AdminSettings {
   commentsOpen: boolean;
   reportLimit: number;

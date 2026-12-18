@@ -1,7 +1,7 @@
 // Cuenta del administrador: contraseña y sesiones abiertas.
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { DoorClosed, LogOut, MonitorSmartphone } from 'lucide-react';
-import { PASSWORD_MIN, type SessionInfo } from '../../../shared/admin';
+import { DoorClosed, LogOut, MonitorSmartphone, Users } from 'lucide-react';
+import { PASSWORD_MIN, type OtherSession, type SessionInfo } from '../../../shared/admin';
 import { api, relative } from '../api';
 import { Badge, Button, Panel, SectionTitle, Text, useDraft } from '../ui';
 
@@ -11,13 +11,22 @@ export default function Account({ onError, onOut }: { onError: (err: unknown) =>
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [sessions, setSessions] = useState<SessionInfo[] | null>(null);
+  const [others, setOthers] = useState<OtherSession[]>([]);
 
   const loadSessions = useCallback(() => {
-    api<{ sessions: SessionInfo[] }>('sessions')
-      .then(r => setSessions(r.sessions))
+    api<{ sessions: SessionInfo[]; others?: OtherSession[] }>('sessions')
+      .then(r => {
+        setSessions(r.sessions);
+        setOthers(r.others ?? []);
+      })
       .catch(onError);
   }, [onError]);
   useEffect(loadSessions, [loadSessions]);
+  // Se actualiza sola cada minuto para ver quién entra y quién sale.
+  useEffect(() => {
+    const t = window.setInterval(loadSessions, 60_000);
+    return () => window.clearInterval(t);
+  }, [loadSessions]);
 
   const change = async (e: FormEvent) => {
     e.preventDefault();
@@ -150,6 +159,38 @@ export default function Account({ onError, onOut }: { onError: (err: unknown) =>
                 </li>
               ))}
             </ul>
+          )}
+          {sessions && (
+            <div className="mt-4 border-t border-slate-100 pt-4">
+              <p className="flex items-center gap-2 text-sm font-bold text-ink">
+                <Users className="h-4 w-4 text-slate-500" aria-hidden="true" />
+                Otros administradores conectados ({others.length})
+              </p>
+              {others.length === 0 ? (
+                <p className="mt-1 text-sm text-slate-500">Ahora no hay nadie más en el panel.</p>
+              ) : (
+                <>
+                  <ul className="mt-1 divide-y divide-slate-100">
+                    {others.map((o, i) => (
+                      <li key={`${o.name}-${o.createdAt}-${i}`} className="flex items-center gap-3 py-2.5">
+                        <MonitorSmartphone className="h-5 w-5 shrink-0 text-slate-400" aria-hidden="true" />
+                        <div className="min-w-0 flex-1 text-sm">
+                          <p className="font-bold text-ink">
+                            {o.name} <span className="font-normal text-slate-600">· {o.device}</span>
+                          </p>
+                          <p className="text-xs text-slate-500">
+                            Activa {relative(o.lastSeen)} · entró {relative(o.createdAt)}
+                          </p>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                    Pueden trabajar al mismo tiempo: si guardan cambios distintos, se juntan solos. Solo cada uno puede cerrar sus sesiones.
+                  </p>
+                </>
+              )}
+            </div>
           )}
           <Button className="mt-4" tone="ghost" Icon={LogOut} onClick={() => void logout()}>
             Salir de esta sesión

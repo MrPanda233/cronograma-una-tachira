@@ -276,6 +276,7 @@ export default function Schedule() {
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <Segmented
           label="Filtrar por carrera"
+          collapseAfter={4}
           value={career}
           onChange={setCareer}
           options={[{ id: 'todas', label: 'Todas' }, ...draft.careers.map(c => ({ id: c.id, label: c.short || c.id, count: c.id }))]}
