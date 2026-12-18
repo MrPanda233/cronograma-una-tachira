@@ -3,6 +3,7 @@
 // la pantalla hasta `closeFrom` píxeles. Al abrir, el foco va a la X; al cerrar, vuelve a `returnFocus`.
 import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { X } from 'lucide-react';
+import { m } from 'motion/react';
 
 export function Drawer({
   id,
@@ -94,21 +95,33 @@ export function DrawerItem({
   icon,
   children,
   badge,
+  indicator,
 }: {
   active: boolean;
   onClick: () => void;
   icon: ReactNode;
   children: ReactNode;
   badge?: ReactNode;
+  // Con un nombre, el fondo de la opción activa se desliza de una a otra (Motion, layoutId).
+  indicator?: string;
 }) {
+  const card = 'bg-white shadow-[0_1px_2px_rgba(15,34,58,0.08)] ring-1 ring-slate-200';
   return (
     <button
       type="button"
       onClick={onClick}
       aria-current={active ? 'page' : undefined}
-      className={`flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-bold transition-colors ${active ? 'bg-white text-brand-800 shadow-[0_1px_2px_rgba(15,34,58,0.08)] ring-1 ring-slate-200' : 'text-slate-600 hover:bg-white/70 hover:text-ink'}`}
+      className={`relative isolate flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-bold transition-colors duration-200 ${active ? `text-brand-800 ${indicator ? '' : card}` : 'text-slate-600 hover:bg-white/70 hover:text-ink'}`}
     >
-      <span className={`flex shrink-0 ${active ? 'text-brand-700' : 'text-slate-500'}`}>{icon}</span>
+      {active && indicator && (
+        <m.span
+          layoutId={indicator}
+          aria-hidden="true"
+          className={`absolute inset-0 -z-10 rounded-lg ${card}`}
+          transition={{ type: 'spring', stiffness: 520, damping: 40, mass: 0.8 }}
+        />
+      )}
+      <span className={`flex shrink-0 transition-colors duration-200 ${active ? 'text-brand-700' : 'text-slate-500'}`}>{icon}</span>
       <span className="min-w-0 flex-1">{children}</span>
       {badge}
     </button>

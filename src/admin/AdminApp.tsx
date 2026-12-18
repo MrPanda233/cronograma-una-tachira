@@ -2,6 +2,7 @@
 // No hay ningún enlace a esta página desde el sitio público, y su código solo se descarga aquí.
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { lazyPage } from '../lib/lazy';
+import { AnimatePresence, LazyMotion, MotionConfig, m } from 'motion/react';
 import {
   CalendarDays,
   CircleHelp,
@@ -57,6 +58,9 @@ export type SectionId =
   | 'comentarios'
   | 'historial'
   | 'cuenta';
+
+// Funciones de animación de Motion, cargadas aparte (las mismas que usa el sitio).
+const loadMotionFeatures = () => import('../motion-features').then(mod => mod.default);
 
 const SECTIONS: { id: SectionId; label: string; Icon: LucideIcon; group: '' | 'Contenido' | 'Comunidad' | 'Sistema' }[] = [
   { id: 'inicio', label: 'Inicio', Icon: LayoutDashboard, group: '' },
@@ -511,9 +515,11 @@ function Dashboard({ user, onOut, note }: { user: AdminUser; onOut: (reason?: st
   const menuButton = useRef<HTMLButtonElement>(null);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
 
-  const navButton = (s: (typeof SECTIONS)[number]) => (
+  // `where` separa el menú de escritorio del de teléfono: cada uno con su propio indicador deslizante.
+  const navButton = (s: (typeof SECTIONS)[number], where: string) => (
     <DrawerItem
       key={s.id}
+      indicator={`panel-activo-${where}`}
       active={section === s.id}
       onClick={() => {
         go(s.id);
@@ -525,212 +531,254 @@ function Dashboard({ user, onOut, note }: { user: AdminUser; onOut: (reason?: st
     </DrawerItem>
   );
 
-  const navGroups = (
+  const navGroups = (where: string) => (
     <>
       {(['', 'Contenido', 'Comunidad', 'Sistema'] as const).map(group => (
         <DrawerGroup key={group || 'inicio'} title={group || undefined}>
-          {SECTIONS.filter(s => s.group === group).map(s => navButton(s))}
+          {SECTIONS.filter(s => s.group === group).map(s => navButton(s, where))}
         </DrawerGroup>
       ))}
     </>
   );
 
   return (
-    <div className="min-h-screen bg-canvas font-sans text-ink antialiased">
-      <Toast toast={toast} />
-      <SessionGuard onExpired={expire} />
+    <LazyMotion features={loadMotionFeatures} strict>
+      <MotionConfig reducedMotion="user">
+        <div className="min-h-screen bg-canvas font-sans text-ink antialiased">
+          <Toast toast={toast} />
+          <SessionGuard onExpired={expire} />
 
-      {/* Teléfono y tableta: el mismo menú lateral que usa el sitio. */}
-      <Drawer
-        id="menu-panel"
-        open={menuOpen}
-        onClose={closeMenu}
-        label="Secciones del panel"
-        returnFocus={menuButton}
-        closeFrom={1024}
-        header={
-          <div className="flex min-w-0 items-center gap-2.5">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-800 text-white">
-              <ShieldCheck className="h-[18px] w-[18px]" aria-hidden="true" />
-            </span>
-            <div className="min-w-0 leading-tight">
-              <p className="truncate text-sm font-extrabold">Panel de administración</p>
-              <p className="truncate text-xs text-slate-500">{user.name}</p>
+          {/* Teléfono y tableta: el mismo menú lateral que usa el sitio. */}
+          <Drawer
+            id="menu-panel"
+            open={menuOpen}
+            onClose={closeMenu}
+            label="Secciones del panel"
+            returnFocus={menuButton}
+            closeFrom={1024}
+            header={
+              <div className="flex min-w-0 items-center gap-2.5">
+                <BrandMark />
+                <div className="min-w-0 leading-tight">
+                  <p className="truncate text-sm font-extrabold tracking-tight text-ink">Panel de administración</p>
+                  <UserLine name={user.name} />
+                </div>
+              </div>
+            }
+            footer={
+              <>
+                <a
+                  href="/"
+                  target="_blank"
+                  rel="noopener"
+                  className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl text-sm font-bold text-brand-700 ring-1 ring-inset ring-slate-200 hover:bg-blue-50"
+                >
+                  <ExternalLink className="h-4 w-4" aria-hidden="true" /> Ver sitio
+                </a>
+                <button
+                  type="button"
+                  onClick={() => void logout()}
+                  className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl text-sm font-bold text-slate-700 ring-1 ring-inset ring-slate-200 hover:bg-slate-100"
+                >
+                  <LogOut className="h-4 w-4" aria-hidden="true" /> Salir
+                </button>
+              </>
+            }
+          >
+            {navGroups('movil')}
+          </Drawer>
+
+          <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/85">
+            <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <button
+                  ref={menuButton}
+                  type="button"
+                  onClick={() => setMenuOpen(true)}
+                  aria-label="Abrir el menú de secciones"
+                  aria-expanded={menuOpen}
+                  aria-controls="menu-panel"
+                  className="-ml-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-700 hover:bg-slate-100 lg:hidden"
+                >
+                  <Menu className="h-5 w-5" aria-hidden="true" />
+                </button>
+                <BrandMark className="hidden lg:flex" />
+                <div className="min-w-0 leading-tight">
+                  <p className="truncate text-sm font-extrabold tracking-tight text-ink">
+                    <span className="lg:hidden">{current.label}</span>
+                    <span className="hidden lg:inline">Panel de administración</span>
+                  </p>
+                  <UserLine name={user.name} />
+                </div>
+              </div>
+              <div className="flex items-center gap-1">
+                <Clock />
+                <a
+                  href="/"
+                  target="_blank"
+                  rel="noopener"
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-bold text-brand-700 hover:bg-blue-50"
+                >
+                  <ExternalLink className="h-4 w-4" aria-hidden="true" /> <span className="hidden sm:inline">Ver sitio</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => void logout()}
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-bold text-slate-700 hover:bg-slate-100"
+                >
+                  <LogOut className="h-4 w-4" aria-hidden="true" /> <span className="hidden sm:inline">Salir</span>
+                </button>
+              </div>
             </div>
-          </div>
-        }
-        footer={
-          <>
-            <a
-              href="/"
-              target="_blank"
-              rel="noopener"
-              className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl text-sm font-bold text-brand-700 ring-1 ring-inset ring-slate-200 hover:bg-blue-50"
-            >
-              <ExternalLink className="h-4 w-4" aria-hidden="true" /> Ver sitio
-            </a>
-            <button
-              type="button"
-              onClick={() => void logout()}
-              className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl text-sm font-bold text-slate-700 ring-1 ring-inset ring-slate-200 hover:bg-slate-100"
-            >
-              <LogOut className="h-4 w-4" aria-hidden="true" /> Salir
-            </button>
-          </>
-        }
-      >
-        {navGroups}
-      </Drawer>
+          </header>
 
-      <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/85">
-        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <button
-              ref={menuButton}
-              type="button"
-              onClick={() => setMenuOpen(true)}
-              aria-label="Abrir el menú de secciones"
-              aria-expanded={menuOpen}
-              aria-controls="menu-panel"
-              className="-ml-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-700 hover:bg-slate-100 lg:hidden"
+          <div className="mx-auto flex max-w-7xl gap-6 px-4 pb-36 pt-6 sm:px-6">
+            <nav
+              aria-label="Secciones del panel"
+              className="sticky top-20 hidden max-h-[calc(100dvh-6rem)] w-56 shrink-0 self-start overflow-y-auto overscroll-contain pb-4 [scrollbar-width:thin] lg:block"
             >
-              <Menu className="h-5 w-5" aria-hidden="true" />
-            </button>
-            <span className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-800 text-white">
-              <ShieldCheck className="h-[18px] w-[18px]" aria-hidden="true" />
-            </span>
-            <div className="min-w-0 leading-tight">
-              <p className="truncate text-sm font-extrabold">
-                <span className="lg:hidden">{current.label}</span>
-                <span className="hidden lg:inline">Panel de administración</span>
-              </p>
-              <p className="truncate text-xs text-slate-500">{user.name}</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-1">
-            <Clock />
-            <a
-              href="/"
-              target="_blank"
-              rel="noopener"
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-bold text-brand-700 hover:bg-blue-50"
-            >
-              <ExternalLink className="h-4 w-4" aria-hidden="true" /> <span className="hidden sm:inline">Ver sitio</span>
-            </a>
-            <button
-              type="button"
-              onClick={() => void logout()}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-bold text-slate-700 hover:bg-slate-100"
-            >
-              <LogOut className="h-4 w-4" aria-hidden="true" /> <span className="hidden sm:inline">Salir</span>
-            </button>
-          </div>
-        </div>
-      </header>
+              {navGroups('escritorio')}
+            </nav>
 
-      <div className="mx-auto flex max-w-7xl gap-6 px-4 pb-36 pt-6 sm:px-6">
-        <nav
-          aria-label="Secciones del panel"
-          className="sticky top-20 hidden max-h-[calc(100dvh-6rem)] w-56 shrink-0 self-start overflow-y-auto overscroll-contain pb-4 [scrollbar-width:thin] lg:block"
-        >
-          {navGroups}
-        </nav>
-
-        <main className="min-w-0 flex-1" aria-label={current.label}>
-          {loadError ? (
-            <div className="rounded-2xl bg-white p-6 text-center ring-1 ring-slate-200">
-              <p className="mb-3 text-sm text-slate-700">{loadError}</p>
-              <Button onClick={() => void load()}>Intentar de nuevo</Button>
-            </div>
-          ) : !draftApi ? (
-            <div className="space-y-3" aria-busy="true">
-              <div className="h-8 w-56 animate-pulse rounded-lg bg-slate-200" />
-              <div className="h-40 animate-pulse rounded-2xl bg-white ring-1 ring-slate-200" />
-              <div className="h-40 animate-pulse rounded-2xl bg-white ring-1 ring-slate-200" />
-            </div>
-          ) : (
-            <DraftContext.Provider value={draftApi}>
-              <Suspense
-                fallback={
-                  <div className="flex justify-center py-16">
-                    <Loader2 className="h-6 w-6 animate-spin text-slate-400" aria-label="Cargando" />
-                  </div>
-                }
-              >
-                {section === 'inicio' && <Overview go={go} onError={handleError} dirty={dirty} name={user.name} />}
-                {section === 'general' && <General />}
-                {section === 'carreras' && <Careers />}
-                {section === 'cronograma' && <Schedule />}
-                {section === 'asesores' && <People />}
-                {section === 'enlaces' && <Links />}
-                {section === 'ayuda' && <HelpEditor />}
-                {section === 'novedades' && <News onError={handleError} />}
-                {section === 'comentarios' && <Comments onError={handleError} />}
-                {section === 'historial' && (
-                  <HistoryView dirty={dirty} currentVersion={saved?.version ?? 0} onRestored={replaceContent} onError={handleError} />
-                )}
-                {section === 'cuenta' && <Account onError={handleError} onOut={onOut} />}
-              </Suspense>
-            </DraftContext.Provider>
-          )}
-        </main>
-      </div>
-
-      {/* Barra de guardado: aparece solo con cambios pendientes */}
-      {(dirty || saveError) && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_-16px_rgba(15,34,58,0.35)] backdrop-blur">
-          <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-            <div className="min-w-0 text-sm" role="status">
-              {saveError ? (
-                <p className="font-bold text-red-800">
-                  {saveError}
-                  {conflict && (
-                    <span className="block font-normal text-slate-600">
-                      Todo lo demás se junta solo. Elige qué queda en esas partes y se guarda.
-                    </span>
-                  )}
-                </p>
+            <main className="min-w-0 flex-1" aria-label={current.label}>
+              {loadError ? (
+                <div className="rounded-2xl bg-white p-6 text-center ring-1 ring-slate-200">
+                  <p className="mb-3 text-sm text-slate-700">{loadError}</p>
+                  <Button onClick={() => void load()}>Intentar de nuevo</Button>
+                </div>
+              ) : !draftApi ? (
+                <div className="space-y-3" aria-busy="true">
+                  <div className="h-8 w-56 animate-pulse rounded-lg bg-slate-200" />
+                  <div className="h-40 animate-pulse rounded-2xl bg-white ring-1 ring-slate-200" />
+                  <div className="h-40 animate-pulse rounded-2xl bg-white ring-1 ring-slate-200" />
+                </div>
               ) : (
-                <p className="font-bold text-ink">
-                  Tienes cambios sin guardar. <span className="font-normal text-slate-600">Nadie los ve hasta que guardes.</span>
-                </p>
-              )}
-            </div>
-            <div className="flex shrink-0 gap-2">
-              {conflict ? (
-                <>
-                  <Button disabled={saving} onClick={() => void save('theirs')}>
-                    Dejar lo del otro ahí
-                  </Button>
-                  <Button tone="primary" Icon={Save} busy={saving} onClick={() => void save('mine')}>
-                    Dejar lo mío ahí
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <Button
-                    tone="ghost"
-                    Icon={Undo2}
-                    disabled={saving || !dirty}
-                    onClick={() => {
-                      if (saved) {
-                        setDraft(saved);
-                        setSaveError('');
-                      }
-                    }}
+                <DraftContext.Provider value={draftApi}>
+                  <Suspense
+                    fallback={
+                      <div className="flex justify-center py-16">
+                        <Loader2 className="h-6 w-6 animate-spin text-slate-400" aria-label="Cargando" />
+                      </div>
+                    }
                   >
-                    Descartar
-                  </Button>
-                  <Button tone="primary" Icon={Save} busy={saving} disabled={!dirty} onClick={() => void save()}>
-                    Guardar cambios
-                  </Button>
-                </>
+                    {/* Cada sección entra con un fundido corto hacia arriba (solo entrada: cambiar de sección no espera). */}
+                    <m.div
+                      key={section}
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                    >
+                      {section === 'inicio' && <Overview go={go} onError={handleError} dirty={dirty} name={user.name} />}
+                      {section === 'general' && <General />}
+                      {section === 'carreras' && <Careers />}
+                      {section === 'cronograma' && <Schedule />}
+                      {section === 'asesores' && <People />}
+                      {section === 'enlaces' && <Links />}
+                      {section === 'ayuda' && <HelpEditor />}
+                      {section === 'novedades' && <News onError={handleError} />}
+                      {section === 'comentarios' && <Comments onError={handleError} />}
+                      {section === 'historial' && (
+                        <HistoryView dirty={dirty} currentVersion={saved?.version ?? 0} onRestored={replaceContent} onError={handleError} />
+                      )}
+                      {section === 'cuenta' && <Account onError={handleError} onOut={onOut} />}
+                    </m.div>
+                  </Suspense>
+                </DraftContext.Provider>
               )}
-            </div>
+            </main>
           </div>
+
+          {/* Barra de guardado: aparece solo con cambios pendientes */}
+          <AnimatePresence>
+            {(dirty || saveError) && (
+              <m.div
+                key="barra-guardar"
+                initial={{ y: '100%', opacity: 0 }}
+                animate={{ y: 0, opacity: 1 }}
+                exit={{ y: '100%', opacity: 0 }}
+                transition={{ type: 'spring', stiffness: 420, damping: 38 }}
+                className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_-16px_rgba(15,34,58,0.35)] backdrop-blur"
+              >
+                <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+                  <div className="min-w-0 text-sm" role="status">
+                    {saveError ? (
+                      <p className="font-bold text-red-800">
+                        {saveError}
+                        {conflict && (
+                          <span className="block font-normal text-slate-600">
+                            Todo lo demás se junta solo. Elige qué queda en esas partes y se guarda.
+                          </span>
+                        )}
+                      </p>
+                    ) : (
+                      <p className="font-bold text-ink">
+                        Tienes cambios sin guardar. <span className="font-normal text-slate-600">Nadie los ve hasta que guardes.</span>
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex shrink-0 gap-2">
+                    {conflict ? (
+                      <>
+                        <Button disabled={saving} onClick={() => void save('theirs')}>
+                          Dejar lo del otro ahí
+                        </Button>
+                        <Button tone="primary" Icon={Save} busy={saving} onClick={() => void save('mine')}>
+                          Dejar lo mío ahí
+                        </Button>
+                      </>
+                    ) : (
+                      <>
+                        <Button
+                          tone="ghost"
+                          Icon={Undo2}
+                          disabled={saving || !dirty}
+                          onClick={() => {
+                            if (saved) {
+                              setDraft(saved);
+                              setSaveError('');
+                            }
+                          }}
+                        >
+                          Descartar
+                        </Button>
+                        <Button tone="primary" Icon={Save} busy={saving} disabled={!dirty} onClick={() => void save()}>
+                          Guardar cambios
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </m.div>
+            )}
+          </AnimatePresence>
         </div>
-      )}
-    </div>
+      </MotionConfig>
+    </LazyMotion>
+  );
+}
+
+// Sello del panel: escudo sobre azul de la marca, con un brillo suave arriba.
+function BrandMark({ className = 'flex' }: { className?: string }) {
+  return (
+    <span
+      className={`${className} h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-600 to-brand-800 text-white shadow-sm ring-1 ring-inset ring-white/20`}
+    >
+      <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+    </span>
+  );
+}
+
+// Quién está usando el panel, con un punto verde de "conectado".
+function UserLine({ name }: { name: string }) {
+  return (
+    <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs font-semibold text-slate-600">
+      <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
+        <span className="absolute inset-0 rounded-full bg-emerald-400 opacity-60 motion-safe:animate-ping" />
+        <span className="relative h-2 w-2 rounded-full bg-emerald-500" />
+      </span>
+      <span className="truncate">{name}</span>
+      <span className="sr-only">(conectado)</span>
+    </p>
   );
 }
 
