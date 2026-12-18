@@ -325,7 +325,7 @@ function SubjectForm({ careerIndex, semIndex, subIndex }: { careerIndex: number;
       const same = findSame(d, code, s);
       const owners = advisorsForCode(d.advisors, code);
       if (same) {
-        if (!s.name.trim()) s.name = same.name;
+        if (same.name.trim()) s.name = same.name; // un solo nombre por código en todo el sitio
         if (!s.prereq && same.prereq) s.prereq = same.prereq;
         if (!s.plan && same.plan) s.plan = same.plan;
         if (!s.central && same.central) s.central = same.central;
@@ -340,6 +340,23 @@ function SubjectForm({ careerIndex, semIndex, subIndex }: { careerIndex: number;
 
   const code = subject.code.trim();
   const owners = advisorsForCode(draft.advisors, code);
+  // Las otras carreras y semestres donde está este mismo código.
+  const elsewhere = code
+    ? draft.careers.flatMap((c, ci) =>
+        c.semesters.flatMap((sem, si) =>
+          sem.subjects.some((x, xi) => x.code.trim() === code && !(ci === careerIndex && si === semIndex && xi === subIndex))
+            ? [`${c.id} · ${sem.id}`]
+            : [],
+        ),
+      )
+    : [];
+  const nameHint = !code ? undefined : elsewhere.length ? (
+    `Es el mismo nombre en ${elsewhere.join(', ')}: si lo corriges aquí, se corrige en todas.`
+  ) : subject.name.trim() ? (
+    `Al guardar, la ${code} queda con este nombre: si la agregas en otra carrera, sale sola.`
+  ) : (
+    <span className="text-amber-900">Código nuevo: escribe el nombre una vez y guarda. Después sale solo en las demás carreras.</span>
+  );
   const chosen = draft.advisors.find(a => a.id === subject.advisor);
   const advisorOptions = [
     ...owners.map(a => ({ value: a.id, label: a.name, hint: a.email ?? 'Correo por confirmar', group: `Dan la ${code} según su carga` })),
@@ -415,9 +432,15 @@ function SubjectForm({ careerIndex, semIndex, subIndex }: { careerIndex: number;
         label="Nombre"
         className="sm:col-span-4"
         value={subject.name}
+        hint={nameHint}
         onChange={v =>
-          set(s => {
-            s.name = v;
+          update(d => {
+            const me = d.careers[careerIndex].semesters[semIndex].subjects[subIndex];
+            me.name = v;
+            // Mismo código, mismo nombre en todas las carreras.
+            const c = me.code.trim();
+            if (c)
+              for (const k of d.careers) for (const sem of k.semesters) for (const x of sem.subjects) if (x.code.trim() === c) x.name = v;
           })
         }
         maxLength={120}
