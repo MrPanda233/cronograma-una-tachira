@@ -1,15 +1,16 @@
-// Directorio de asesores: uno por fila, con los códigos que da en el sitio y su correo.
+// Directorio de asesores: uno por fila, con toda su carga académica y su correo.
 // Un solo buscador por nombre, correo, código o asignatura.
 import { useMemo, useState } from 'react';
 import { Building2, Users } from 'lucide-react';
-import type { Person, Subject } from '../../shared/content';
+import type { Person } from '../../shared/content';
 import { useContent } from '../content/ContentContext';
 import { fold, NoMatches, SearchField } from './FilterBar';
 import { CopyButton, EmailLink, SectionHeading, SubjectTag } from './ui';
 
 interface AdvisorEntry {
   advisor: Person;
-  subjects: Subject[]; // una por código, ordenadas por código
+  // Una por código, ordenadas. Los códigos de la carga que no están en ninguna carrera del sitio van sin nombre.
+  subjects: { code: string; name: string }[];
 }
 
 function AdvisorRow({ entry, q }: { entry: AdvisorEntry; q: string }) {
@@ -22,13 +23,15 @@ function AdvisorRow({ entry, q }: { entry: AdvisorEntry; q: string }) {
           {subjects.map(s => (
             <li
               key={s.code}
-              title={s.name}
+              title={s.name || undefined}
               className={
-                q && (fold(s.code).includes(q) || fold(s.name).includes(q)) ? 'rounded-md ring-2 ring-brand-700 ring-offset-1' : undefined
+                q && (fold(s.code).includes(q) || (s.name && fold(s.name).includes(q)))
+                  ? 'rounded-md ring-2 ring-brand-700 ring-offset-1'
+                  : undefined
               }
             >
               <SubjectTag code={s.code} />
-              <span className="sr-only"> {s.name}</span>
+              {s.name && <span className="sr-only"> {s.name}</span>}
             </li>
           ))}
         </ul>
@@ -56,23 +59,27 @@ export function Directory() {
   const [query, setQuery] = useState('');
   const q = fold(query.trim());
 
-  // Cada asesor con las asignaturas que tiene asignadas en cualquier carrera y semestre.
+  // Cada asesor con su carga académica (Asesores en el panel) más lo que tenga asignado en las carreras del sitio.
   const entries = useMemo(() => {
-    const byAdvisor = new Map<string, Map<string, Subject>>();
+    const names = new Map<string, string>();
+    const onSite = new Map<string, Set<string>>();
     for (const c of careers)
       for (const sem of c.semesters)
         for (const sub of sem.subjects) {
+          if (!names.has(sub.code)) names.set(sub.code, sub.name);
           if (!sub.advisor) continue;
-          const codes = byAdvisor.get(sub.advisor) ?? new Map<string, Subject>();
-          if (!codes.has(sub.code)) codes.set(sub.code, sub);
-          byAdvisor.set(sub.advisor, codes);
+          const codes = onSite.get(sub.advisor) ?? new Set<string>();
+          codes.add(sub.code);
+          onSite.set(sub.advisor, codes);
         }
     return content.advisors
-      .filter(a => byAdvisor.has(a.id))
       .map(a => ({
         advisor: a,
-        subjects: [...byAdvisor.get(a.id)!.values()].sort((x, y) => x.code.localeCompare(y.code, 'es', { numeric: true })),
+        subjects: [...new Set([...(a.codes ?? []), ...(onSite.get(a.id) ?? [])])]
+          .sort((x, y) => x.localeCompare(y, 'es', { numeric: true }))
+          .map(code => ({ code, name: names.get(code) ?? '' })),
       }))
+      .filter(e => e.subjects.length > 0)
       .sort((x, y) => sortName(x.advisor.name).localeCompare(sortName(y.advisor.name), 'es'));
   }, [careers, content.advisors]);
 
