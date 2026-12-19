@@ -92,11 +92,20 @@ const cursorOf = (request: Request) => {
   return raw && /^\d{1,12}$/.test(raw) ? Number(raw) : null;
 };
 
+// La primera página de novedades se guarda 15 segundos en memoria, igual que el contenido.
+const MEMORY_MS = 15_000;
+let firstPage: { at: number; page: NewsPage } | null = null;
+
 // GET /api/news y GET /api/news/media/:id
 export async function handlePublicNews(request: Request, env: Env) {
   if (request.method !== 'GET') return fail('Método no permitido.', 405);
   const { pathname } = new URL(request.url);
-  if (pathname === '/api/news') return json(await listNews(env, cursorOf(request)), 200, 'no-cache');
+  if (pathname === '/api/news') {
+    const cursor = cursorOf(request);
+    if (cursor) return json(await listNews(env, cursor), 200, 'no-cache');
+    if (!firstPage || Date.now() - firstPage.at > MEMORY_MS) firstPage = { at: Date.now(), page: await listNews(env, null) };
+    return json(firstPage.page, 200, 'no-cache');
+  }
 
   const id = /^\/api\/news\/media\/(\d{1,12})$/.exec(pathname)?.[1];
   if (!id) return fail('No encontrado.', 404);
@@ -234,6 +243,7 @@ export async function adminNews(
 ) {
   await ensureNews(env);
   const { method } = request;
+  if (method !== 'GET') firstPage = null;
   if (method === 'GET' && !id) return json(await listNews(env, cursorOf(request)));
   if (method === 'POST' && id === 'media' && !action) return uploadImage(request, env);
 

@@ -5,6 +5,7 @@
 //   /api/admin/*    panel de administración (worker/admin.ts)
 import { handleAdmin, handleDoor } from './admin';
 import { handleComments } from './comments';
+import { guard } from './guard';
 import { handlePublicNews } from './news';
 import { handlePublicContent } from './content';
 import { fail, signingKey, type Env } from './http';
@@ -22,6 +23,8 @@ export default {
   async fetch(request, env) {
     const { pathname, searchParams } = new URL(request.url);
     try {
+      const blocked = await guard(request, env);
+      if (blocked) return blocked;
       if (pathname === '/admin' && (searchParams.has('llave') || searchParams.has('pase')))
         return await handleDoor(request, env, await signingKey(env));
       if (!pathname.startsWith('/api/')) return env.ASSETS.fetch(request);

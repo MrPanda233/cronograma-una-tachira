@@ -1,7 +1,7 @@
 // Contenido del sitio guardado en D1. La web lo lee en /api/content; el panel lo cambia en /api/admin/content.
 import { DEFAULT_CONTENT } from '../shared/default-content';
 import { validateContent, type SiteContent } from '../shared/content';
-import { json, type Env } from './http';
+import { json, jsonText, type Env } from './http';
 
 const HISTORY_KEEP = 60;
 
@@ -42,16 +42,29 @@ async function currentVersion(env: Env) {
   }
 }
 
+// Cada copia del servidor guarda el contenido 15 segundos en memoria: con mucho tráfico la base de datos
+// se consulta una vez cada 15 segundos y no una vez por visita.
+const MEMORY_MS = 15_000;
+let memory: { at: number; version: number; body: string } | null = null;
+
+export const forgetPublicContent = () => {
+  memory = null;
+};
+
 // Pública. Con ETag: si nada cambió, el navegador recibe un 304 sin volver a descargar todo.
 export async function handlePublicContent(request: Request, env: Env) {
   if (request.method !== 'GET') return json({ error: 'Método no permitido.' }, 405);
-  const version = await currentVersion(env);
-  const etag = `"c${version}"`;
+  if (!memory || Date.now() - memory.at > MEMORY_MS) {
+    const version = await currentVersion(env);
+    if (!memory || memory.version !== version) {
+      memory = { at: Date.now(), version, body: JSON.stringify({ content: await loadContent(env) }) };
+    } else memory.at = Date.now();
+  }
+  const etag = `"c${memory.version}"`;
   if (request.headers.get('If-None-Match') === etag) {
     return new Response(null, { status: 304, headers: { etag, 'cache-control': 'no-cache' } });
   }
-  const content = await loadContent(env);
-  const response = json({ content }, 200, 'no-cache');
+  const response = jsonText(memory.body, 200, 'no-cache');
   response.headers.set('etag', etag);
   return response;
 }
@@ -65,6 +78,7 @@ export function describeChanges(before: SiteContent, after: SiteContent) {
 
 // Guarda una versión nueva. Falla si otra persona guardó antes (baseVersion distinta).
 export async function saveContent(env: Env, input: unknown, baseVersion: number, username: string, summary?: string) {
+  forgetPublicContent();
   const current = await loadContent(env);
   if (current.version !== baseVersion) {
     return { conflict: true as const, version: current.version };

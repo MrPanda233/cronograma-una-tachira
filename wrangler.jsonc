@@ -16,6 +16,11 @@
       "database_id": "4ac44f88-9057-4779-ac98-14517d259739",
     },
   ],
+  // Cortafuegos por IP (worker/guard.ts). Cuenta por cada centro de datos de Cloudflare; el periodo solo puede ser 10 o 60 s.
+  "ratelimits": [
+    { "name": "LIMITE_LECTURA", "namespace_id": "2601", "simple": { "limit": 40, "period": 10 } },
+    { "name": "LIMITE_ESCRITURA", "namespace_id": "2602", "simple": { "limit": 20, "period": 60 } },
+  ],
   "vars": {
     // Interruptor para cerrar los comentarios sin tocar el código: "false".
     "COMMENTS_OPEN": "true",

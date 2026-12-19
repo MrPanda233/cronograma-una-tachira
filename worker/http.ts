@@ -11,6 +11,9 @@ export interface Env {
   ADMIN_SETUP_CODE?: string;
   // Llave de la puerta: sin ella, /admin no existe para nadie. Se entrega una vez con /admin?llave=...
   ADMIN_DOOR_KEY?: string;
+  // Límites por IP del cortafuegos (worker/guard.ts), definidos en wrangler.jsonc.
+  LIMITE_LECTURA?: RateLimit;
+  LIMITE_ESCRITURA?: RateLimit;
 }
 
 export const MINUTE = 60_000;
@@ -24,8 +27,10 @@ const BASE_HEADERS = {
   'content-security-policy': "default-src 'none'; frame-ancestors 'none'",
 };
 
-export const json = (data: unknown, status = 200, cache = 'no-store') =>
-  new Response(JSON.stringify(data), { status, headers: { ...BASE_HEADERS, 'cache-control': cache } });
+export const jsonText = (body: string, status = 200, cache = 'no-store') =>
+  new Response(body, { status, headers: { ...BASE_HEADERS, 'cache-control': cache } });
+
+export const json = (data: unknown, status = 200, cache = 'no-store') => jsonText(JSON.stringify(data), status, cache);
 
 export const fail = (error: string, status = 400) => json({ error }, status);
 

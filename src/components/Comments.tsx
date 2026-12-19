@@ -35,6 +35,7 @@ import {
 import { EMOJI_GROUPS } from '../data/emojis';
 import { Emoji, EmojiText } from './Emoji';
 import { EASE_OUT, SectionHeading, useUi } from './ui';
+import { inUse } from '../lib/active';
 
 // Con qué nombre comenta esta persona: el suyo si ya lo tiene, o el que le tocaría.
 interface Author {
@@ -47,7 +48,7 @@ interface Author {
 const STORAGE_NICK = 'comentarios-nick';
 const STORAGE_RECENT = 'comentarios-emojis';
 const STORAGE_DRAFT = 'comentarios-borrador';
-const REFRESH_MS = 45000;
+const REFRESH_MS = 90_000;
 
 // localStorage puede fallar en modo privado: nunca debe romper la página.
 const readStorage = (key: string) => {
@@ -1071,7 +1072,7 @@ export function Comments() {
   useEffect(() => {
     void refresh();
     const timer = setInterval(() => {
-      if (document.visibilityState === 'visible') void refresh();
+      if (inUse()) void refresh();
     }, REFRESH_MS);
     return () => clearInterval(timer);
   }, [refresh]);

@@ -120,11 +120,21 @@ export function ContentProvider({ children, override }: { children: ReactNode; o
     const load = () =>
       fetch('/api/content', { headers: { accept: 'application/json' } })
         .then(r => (r.ok ? r.json() : null))
+        .catch(() => null)
+        // Sin respuesta de la API (caída o cupo diario agotado): se usa la copia fija que se guarda al publicar.
+        .then(data => data ?? fetch('/respaldo.json').then(r => (r.ok ? r.json() : null)))
         .then((data: { content?: SiteContent } | null) => {
-          if (cancelled || !data?.content) return;
-          setContent(prev => (prev.version === data.content!.version && prev.updatedAt === data.content!.updatedAt ? prev : data.content!));
+          const next = data?.content;
+          if (cancelled || !next) return;
+          // La copia fija puede ser más vieja que la guardada en este navegador: nunca se retrocede de versión.
+          let older = false;
+          setContent(prev => {
+            older = next.version < prev.version;
+            return older || (prev.version === next.version && prev.updatedAt === next.updatedAt) ? prev : next;
+          });
+          if (older) return;
           try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(data.content));
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
           } catch {
             // Sin espacio: no pasa nada, la próxima visita lo vuelve a pedir.
           }

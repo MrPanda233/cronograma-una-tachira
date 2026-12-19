@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { ChevronLeft, ChevronRight, Megaphone, Pin, Play, RefreshCw, X } from 'lucide-react';
 import { newsImageUrl, parseNews, videoLink, type NewsImage, type NewsPage, type NewsPost } from '../../shared/news';
+import { inUse } from '../lib/active';
 import { getCaracasDateKey } from '../lib/dates';
 
 const SEEN_KEY = 'novedades-vistas';
@@ -280,7 +281,7 @@ const readSeen = () => {
 };
 
 // Se carga al abrir el sitio para poder mostrar cuántos avisos nuevos hay en la pestaña.
-const SYNC_EVERY = 20_000;
+const SYNC_EVERY = 60_000;
 // Canal entre pestañas del mismo navegador: el panel lo usa para avisar que cambió algo.
 export const NEWS_CHANNEL = 'cronograma-novedades';
 
@@ -335,14 +336,14 @@ export function useNews(): NewsState {
     lastSync.current = Date.now();
   }, [fetchPage]);
 
-  // Mientras la página está a la vista, revisa cada 20 segundos; al volver a la pestaña, revisa en seguida.
+  // Mientras alguien usa la página, revisa cada minuto; al volver a la pestaña, revisa en seguida.
   // Si el panel está abierto en este mismo navegador, avisa al instante de cada cambio.
   useEffect(() => {
     const timer = setInterval(() => {
-      if (!document.hidden) void sync();
+      if (inUse()) void sync();
     }, SYNC_EVERY);
     const onVisibility = () => {
-      if (!document.hidden && Date.now() - lastSync.current > 3000) void sync();
+      if (!document.hidden && Date.now() - lastSync.current > 30_000) void sync();
     };
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('focus', onVisibility);
