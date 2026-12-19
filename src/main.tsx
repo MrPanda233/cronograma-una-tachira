@@ -4,6 +4,9 @@ import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import { ContentProvider } from './content/ContentContext';
 import './index.css';
+import { keepTogglesInPlace } from './lib/keepInPlace';
+
+keepTogglesInPlace();
 
 // El panel de administración vive en /admin y se descarga solo si este dispositivo tiene la puerta abierta
 // (el enlace con la llave). Para cualquier otra persona, /admin es el sitio normal: no hay pantalla de entrada.
