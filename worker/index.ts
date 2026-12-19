@@ -22,7 +22,8 @@ export default {
   async fetch(request, env) {
     const { pathname, searchParams } = new URL(request.url);
     try {
-      if (pathname === '/admin' && searchParams.has('llave')) return await handleDoor(request, env, await signingKey(env));
+      if (pathname === '/admin' && (searchParams.has('llave') || searchParams.has('pase')))
+        return await handleDoor(request, env, await signingKey(env));
       if (!pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
       return await handleApi(request, env);
     } catch (error) {

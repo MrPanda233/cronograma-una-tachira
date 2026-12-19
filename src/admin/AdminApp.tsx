@@ -180,7 +180,7 @@ function Setup({ me, onIn, onBack }: { me: AdminMe; onIn: (user: AdminUser) => v
           </p>
           <ol className="list-decimal space-y-1 pl-5">
             <li>
-              Workers y Pages: abrir <strong>cronograma-una-tachira</strong>.
+              Workers y Pages: abrir <strong>portal-estudiantil-tachira</strong>.
             </li>
             <li>Settings, Variables and Secrets, Add.</li>
             <li>

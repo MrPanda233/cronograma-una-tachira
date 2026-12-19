@@ -257,10 +257,25 @@ const doorCookie = (request: Request, value: string, maxAge: number) =>
   `${DOOR_COOKIE}=${value}; Path=/api/admin; Max-Age=${maxAge}; HttpOnly; SameSite=Strict${isHttps(request) ? '; Secure' : ''}`;
 
 // GET /admin?llave=... Si la llave es correcta deja la cookie y quita la llave de la dirección.
+// GET /admin?pase=... trae la puerta ya abierta desde la dirección vieja del sitio (ver worker/mudanza.ts).
 // Si no, se comporta como cualquier otra página: no da pistas.
 export async function handleDoor(request: Request, env: Env, key: CryptoKey) {
   const url = new URL(request.url);
   const given = url.searchParams.get('llave') ?? '';
+  const pass = url.searchParams.get('pase') ?? '';
+  if (doorReady(env) && /^[a-f0-9]{48}$/.test(pass)) {
+    await ensureSchema(env);
+    const ipHash = await ipHashOf(request, key);
+    if (!(await tooManyAttempts(env, ipHash))) {
+      const ok = sameText(pass, await doorValue(key, env));
+      await recordAttempt(env, ipHash, 'puerta', ok);
+      if (ok) {
+        const headers = new Headers({ location: '/admin', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' });
+        headers.append('Set-Cookie', doorCookie(request, pass, DOOR_DAYS * 86400));
+        return new Response(null, { status: 303, headers });
+      }
+    }
+  }
   if (doorReady(env) && given) {
     await ensureSchema(env);
     const ipHash = await ipHashOf(request, key);

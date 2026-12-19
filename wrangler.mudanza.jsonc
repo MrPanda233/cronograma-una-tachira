@@ -1,0 +1,7 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Ocupa la dirección vieja y redirige a portal-estudiantil-tachira. Se publica aparte.
+  "name": "cronograma-una-tachira",
+  "main": "worker/mudanza.ts",
+  "compatibility_date": "2026-10-01",
+}
