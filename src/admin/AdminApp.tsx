@@ -247,7 +247,7 @@ function Setup({ me, onIn, onBack }: { me: AdminMe; onIn: (user: AdminUser) => v
           onChange={set('password')}
           autoComplete="new-password"
           maxLength={200}
-          hint={`Al menos ${PASSWORD_MIN} caracteres. Mejor una frase que solo tú recuerdes.`}
+          hint={`Al menos ${PASSWORD_MIN} caracteres.`}
         />
         <Text
           label="Repite la contraseña"

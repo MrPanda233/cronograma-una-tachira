@@ -1,6 +1,6 @@
 // Carreras, semestres y asignaturas. Al cambiar un código, las entregas del cronograma lo siguen.
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
-import { ChevronDown, ExternalLink, Pencil, Plus, UserPlus } from 'lucide-react';
+import { ArrowUp, ChevronDown, ExternalLink, Pencil, Plus, UserPlus } from 'lucide-react';
 import {
   CAREER_ICONS,
   COLOR_NAMES,
@@ -807,8 +807,13 @@ function CareerEditor({ index }: { index: number }) {
   };
 
   const evalCount = draft.evaluations.filter(e => e.careers.includes(career.id)).length;
+  const top = useRef<HTMLDivElement>(null);
+  const goUp = () => {
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    top.current?.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
+  };
   return (
-    <div className="space-y-5">
+    <div ref={top} className="scroll-mt-20 space-y-5">
       <Panel
         title="Datos de la carrera"
         actions={
@@ -947,6 +952,15 @@ function CareerEditor({ index }: { index: number }) {
             />
           ))}
         </ul>
+        {/* Los mismos botones abajo, para no tener que volver arriba con listas largas. */}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+          <Button tone="secondary" Icon={Plus} onClick={addSemester}>
+            Agregar semestre
+          </Button>
+          <Button tone="ghost" Icon={ArrowUp} onClick={goUp}>
+            Subir
+          </Button>
+        </div>
       </Panel>
     </div>
   );
@@ -981,7 +995,7 @@ export default function Careers() {
     <>
       <SectionTitle
         title="Carreras y asignaturas"
-        description="Lo que se ve en el menú Carreras: pensum por semestre, asesores, planes de curso y notas."
+        description="Pensum, asesores, planes de curso y notas de cada carrera."
         actions={
           <Button tone="primary" Icon={Plus} onClick={addCareer}>
             Agregar carrera

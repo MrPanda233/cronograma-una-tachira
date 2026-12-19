@@ -11,8 +11,8 @@ export const DEFAULT_CONTENT: SiteContent = {
     tspHours: 24,
   },
   site: {
-    title: 'Cronograma de entregas',
-    tagline: 'Hecho por estudiantes, para estudiantes del Centro Local Táchira',
+    title: 'Portal Estudiantil Táchira',
+    tagline: 'Hecho por estudiantes, para estudiantes del Táchira',
     attention: 'viernes 1 a 5 p. m. y sábados 8 a. m. a 12 m.',
     disclaimer: 'No pertenece a la Universidad Nacional Abierta ni al Centro Local Táchira. Confirma fechas e instrucciones con tu asesor.',
     sedeName: 'Jefatura de Unidad Académica, Centro Local Táchira',

@@ -443,15 +443,12 @@ function PersonList({
 export default function People() {
   return (
     <>
-      <SectionTitle
-        title="Asesores"
-        description="Toca un nombre para ver y editar sus datos. Un correo vacío se muestra como Correo por confirmar."
-      />
+      <SectionTitle title="Asesores" description="Un correo vacío sale como «Correo por confirmar»." />
       <div className="space-y-5">
         <PersonList
           listKey="advisors"
           title="Asesores del Centro Local"
-          description="Salen en el directorio, en cada asignatura y en el armador de correo. Su carga académica sugiere el asesor al crear asignaturas."
+          description="Su carga académica sugiere el asesor al crear asignaturas."
           withLink
         />
         <PersonList listKey="central" title="Correctores de nivel central" description="Corrigen TP y TSP de algunas asignaturas." />

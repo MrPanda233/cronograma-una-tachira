@@ -127,7 +127,7 @@ export default function Account({ onError, onOut }: { onError: (err: unknown) =>
 
         <Panel
           title="Sesiones abiertas"
-          description="Puedes tener tu cuenta abierta en varios dispositivos a la vez, y cada administrador tiene las suyas: entrar con una cuenta no afecta a las otras. Cada sesión dura hasta 8 horas y se cierra sola tras 30 minutos sin uso."
+          description="Cada sesión dura hasta 8 horas y se cierra tras 30 minutos sin uso."
           actions={
             sessions && sessions.length > 1 ? (
               <Button small onClick={() => void closeOthers()}>
@@ -185,9 +185,6 @@ export default function Account({ onError, onOut }: { onError: (err: unknown) =>
                       </li>
                     ))}
                   </ul>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                    Pueden trabajar al mismo tiempo: si guardan cambios distintos, se juntan solos. Solo cada uno puede cerrar sus sesiones.
-                  </p>
                 </>
               )}
             </div>
@@ -197,10 +194,7 @@ export default function Account({ onError, onOut }: { onError: (err: unknown) =>
           </Button>
         </Panel>
 
-        <Panel
-          title="Acceso de este dispositivo"
-          description="Este navegador puede abrir el panel porque usaste el enlace con la llave. En una computadora prestada, quítale el acceso al terminar: para volver hará falta el enlace otra vez."
-        >
+        <Panel title="Acceso de este dispositivo" description="En una computadora prestada, quítale el acceso al terminar.">
           {forgetAsk ? (
             <div className="flex flex-wrap items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 ring-1 ring-inset ring-amber-200">
               <span className="text-sm font-bold text-amber-900">Saldrás y /admin dejará de existir en este navegador.</span>

@@ -222,10 +222,7 @@ function Composer({
   };
 
   return (
-    <Panel
-      title="Publicar un aviso"
-      description="Sale al momento en la pestaña Novedades, con un contador de nuevos para quien no lo ha visto."
-    >
+    <Panel title="Publicar un aviso" description="Sale al momento en la pestaña Novedades.">
       <form onSubmit={publish} className="space-y-4">
         <LongText
           label="Aviso"
@@ -454,10 +451,7 @@ export default function News({ onError }: { onError: (err: unknown) => void }) {
   const all = page ? [...page.pinned, ...page.posts] : [];
   return (
     <>
-      <SectionTitle
-        title="Novedades"
-        description="Como un canal de WhatsApp: tú publicas texto y fotos, y los estudiantes leen. Todo se aplica al momento."
-      />
+      <SectionTitle title="Novedades" description="Publicas texto y fotos y los estudiantes los leen. Se aplica al momento." />
       <div className="space-y-5">
         <Composer pinnedCount={pinnedCount} onPublished={changed} onError={onError} />
         <Panel

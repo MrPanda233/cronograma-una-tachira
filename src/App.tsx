@@ -155,11 +155,15 @@ export default function App() {
   const openCareer = careerId ? api.career(careerId) : undefined;
   const shownTab: Tab = careerId && !openCareer ? 'cronograma' : activeTab;
 
+  // El nombre de la pestaña es el título que se edita en Datos generales.
+  const siteTitle = content.site.title.trim();
+  useEffect(() => {
+    if (siteTitle) document.title = siteTitle;
+  }, [siteTitle]);
+
   const careerLine =
     content.site.careersLine?.trim() ||
-    (careers.length <= 3
-      ? listFormat.format(careers.map(c => `${c.name} (${c.id})`))
-      : `${careers.length} carreras del Centro Local Táchira`);
+    (careers.length <= 3 ? listFormat.format(careers.map(c => `${c.name} (${c.id})`)) : `${careers.length} carreras`);
 
   const underline = (
     <m.span
@@ -330,7 +334,7 @@ export default function App() {
               header={
                 <div className="leading-tight">
                   <p className="truncate text-sm font-extrabold text-ink">Cronograma {content.lapso.id}</p>
-                  <p className="truncate text-xs text-slate-500">Estudiantes C.L. Táchira</p>
+                  <p className="truncate text-xs text-slate-500">Portal Estudiantil Táchira</p>
                 </div>
               }
             >
@@ -423,7 +427,7 @@ export default function App() {
                 </div>
                 <div className="mt-6 flex flex-col gap-2 border-t border-white/10 pt-4 text-xs text-blue-100/75 sm:flex-row sm:items-center sm:justify-between">
                   <p>Sitio no oficial. Emojis: Twemoji, CC-BY 4.0.</p>
-                  <p className="shrink-0">© 2026 Estudiantes del C.L. Táchira</p>
+                  <p className="shrink-0">© 2026 Portal Estudiantil Táchira</p>
                 </div>
               </div>
             </footer>

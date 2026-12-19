@@ -89,7 +89,7 @@ function Lapsos() {
   return (
     <Panel
       title="Lapsos"
-      description="Cada entrega pertenece al lapso en el que cae su fecha. En Cronograma general los estudiantes eligen qué lapso ver; el sitio abre siempre en el lapso en curso."
+      description="Cada entrega va al lapso en el que cae su fecha."
       actions={
         <Button small Icon={Plus} onClick={add}>
           Agregar lapso
@@ -103,9 +103,7 @@ function Lapsos() {
             <span className="font-bold tabular-nums text-ink">{autoId}</span>
             {shownState === 'finalizado' ? <Badge>Finalizado</Badge> : <Badge tone="green">En curso</Badge>}
           </div>
-          <p className="mt-1 text-xs leading-relaxed text-slate-500">
-            {status} Se elige solo por las fechas; el semestre de cada carrera se cambia en Carreras.
-          </p>
+          <p className="mt-1 text-xs leading-relaxed text-slate-500">{status} Se elige solo por las fechas.</p>
         </div>
         <NumberField
           label="Horas para entregar un TSP"
@@ -186,9 +184,7 @@ function Lapsos() {
           {problem}
         </p>
       ) : (
-        <p className="mt-3 text-xs text-slate-500">
-          Borrar un lapso no borra sus entregas: pasan al lapso en curso. Las fechas vacías significan "desde siempre" o "sin cierre".
-        </p>
+        <p className="mt-3 text-xs text-slate-500">Borrar un lapso no borra sus entregas.</p>
       )}
     </Panel>
   );
@@ -200,7 +196,7 @@ export default function General() {
   const autoLine =
     draft.careers.length <= 3
       ? new Intl.ListFormat('es', { style: 'long', type: 'conjunction' }).format(draft.careers.map(c => `${c.name} (${c.id})`))
-      : `${draft.careers.length} carreras del Centro Local Táchira`;
+      : `${draft.careers.length} carreras`;
   return (
     <>
       <SectionTitle title="Datos generales" description="Textos de la cabecera, el aviso, el pie de página y los datos del lapso." />
@@ -252,7 +248,7 @@ export default function General() {
               }
               maxLength={160}
               placeholder={autoLine}
-              hint="Va debajo de la frase. Si lo dejas vacío se arma solo con las carreras: al agregar o quitar una, cambia sin tocar nada."
+              hint="Si lo dejas vacío se arma solo con las carreras."
             />
           </div>
         </Panel>

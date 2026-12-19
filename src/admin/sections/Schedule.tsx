@@ -1,11 +1,13 @@
 // Entregas del cronograma: TP, TSP y objetivos, con su fecha y las carreras a las que aplican.
 import { useMemo, useState } from 'react';
-import { Copy, Eye, EyeOff, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Copy, CopyPlus, Eye, EyeOff, Pencil, Plus, Trash2 } from 'lucide-react';
 import {
   EVAL_KINDS,
   EVAL_KIND_LABEL,
   activeSubjects,
   isoWeek,
+  lapsoList,
+  lapsoOf,
   type EvalKind,
   type Evaluation,
   type SiteContent,
@@ -126,7 +128,7 @@ function EvaluationForm({ evaluation }: { evaluation: Evaluation }) {
       <div className="sm:col-span-6">
         <Check
           label="Ocultar en el sitio"
-          hint="No sale en el cronograma ni en su carrera, pero no se borra. Sirve para guardar una entrega sin mostrarla."
+          hint="No sale en el sitio, pero no se borra."
           checked={Boolean(evaluation.hidden)}
           onChange={v =>
             set(e => {
@@ -212,8 +214,77 @@ function PastControls() {
           </Button>
         )}
       </div>
+    </Panel>
+  );
+}
+
+const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86400000);
+const sameEval = (a: Evaluation, b: Evaluation) =>
+  a.code === b.code && a.kind === b.kind && a.evalType === b.evalType && [...a.careers].sort().join() === [...b.careers].sort().join();
+
+// Pasa las entregas de un lapso al siguiente, corridas las semanas que hay entre los dos inicios
+// (así cada una cae el mismo día de la semana). Quedan ocultas hasta que se revise su fecha.
+function CopyLapso() {
+  const { draft, update } = useDraft();
+  const lapsos = lapsoList(draft);
+  const withEvals = (id: string) => draft.evaluations.filter(e => e.date && lapsoOf(draft, e.date) === id);
+  const byStart = [...lapsos].sort((a, b) => (a.start ?? '').localeCompare(b.start ?? ''));
+  const today = getCaracasDateKey(new Date());
+  const upcoming = byStart.find(l => l.start && l.start > today) ?? byStart[byStart.length - 1];
+  const [to, setTo] = useState(upcoming?.id ?? '');
+  const toStart = lapsos.find(l => l.id === to)?.start ?? '';
+  const defaultFrom =
+    [...byStart].reverse().find(l => l.id !== to && (l.start ?? '') < toStart && withEvals(l.id).length > 0)?.id ??
+    byStart.find(l => l.id !== to)?.id ??
+    '';
+  const [fromPick, setFrom] = useState<string | null>(null);
+  const from = fromPick ?? defaultFrom;
+  if (lapsos.length < 2) return null;
+
+  const source = lapsos.find(l => l.id === from);
+  const target = lapsos.find(l => l.id === to);
+  const sourceEvals = withEvals(from);
+  const targetEvals = withEvals(to);
+  const shift = source?.start && target?.start ? Math.round(daysBetween(source.start, target.start) / 7) * 7 : null;
+  const plan =
+    shift === null || from === to
+      ? []
+      : sourceEvals
+          .map(e => {
+            let date = addDays(e.date, shift);
+            if (target?.start && date < target.start) date = target.start;
+            if (target?.end && date > target.end) date = target.end;
+            return { ...structuredClone(e), date };
+          })
+          .filter(e => !targetEvals.some(t => sameEval(t, e)));
+  const repeated = sourceEvals.length - plan.length;
+
+  const run = () =>
+    update(d => {
+      let id = Math.max(0, ...d.evaluations.map(e => e.id));
+      for (const e of plan) d.evaluations.push({ ...e, id: ++id, hidden: true });
+    });
+
+  const options = byStart.map(l => ({ value: l.id, label: `${l.id} (${withEvals(l.id).length})` }));
+  return (
+    <Panel
+      className="mb-4"
+      title="Usar las entregas de otro lapso"
+      description="Las copias caen el mismo día de la semana y quedan ocultas hasta que revises su fecha."
+    >
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
+        <Select label="Copiar desde" value={from} options={options} onChange={setFrom} />
+        <Select label="Hacia" value={to} options={options} onChange={setTo} />
+        <Button Icon={CopyPlus} disabled={plan.length === 0} onClick={run}>
+          {plan.length ? `Copiar ${plan.length} ${plan.length === 1 ? 'entrega' : 'entregas'}` : 'Nada que copiar'}
+        </Button>
+      </div>
       <p className="mt-2 text-xs text-slate-500">
-        Nada se aplica hasta que toques Guardar cambios. Si te equivocas, en Historial puedes volver atrás.
+        {from === to
+          ? 'Elige dos lapsos distintos.'
+          : shift === null
+            ? 'Los dos lapsos necesitan fecha de inicio (en Datos generales).'
+            : `Se corren ${Math.abs(shift / 7)} semanas${repeated ? `; ${repeated} ya están en el ${to} y no se repiten` : ''}.`}
       </p>
     </Panel>
   );
@@ -266,7 +337,7 @@ export default function Schedule() {
     <>
       <SectionTitle
         title="Cronograma"
-        description="Cada entrega sale en el cronograma general, en su carrera y en la tarjeta de aviso cuando se acerca."
+        description="TP, TSP y objetivos de todas las carreras."
         actions={
           <Button tone="primary" Icon={Plus} onClick={add}>
             Agregar entrega
@@ -285,6 +356,7 @@ export default function Schedule() {
       </div>
 
       <PastControls />
+      <CopyLapso />
 
       <Panel>
         {list.length === 0 ? (
@@ -365,10 +437,7 @@ export default function Schedule() {
           </ul>
         )}
       </Panel>
-      <p className="mt-3 text-xs text-slate-500">
-        Las asignaturas del semestre en curso que no tengan ninguna entrega salen en el sitio con el aviso "aún no están en este
-        cronograma".
-      </p>
+      <p className="mt-3 text-xs text-slate-500">Las asignaturas sin entregas salen en el sitio como "aún no están en este cronograma".</p>
     </>
   );
 }

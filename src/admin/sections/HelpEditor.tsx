@@ -9,7 +9,7 @@ function Concepts() {
   return (
     <Panel
       title="Conceptos"
-      description="Los botones TP, TSP, MR y Plan de curso de la Ayuda. Cada uno con su explicación, un ejemplo y sus pasos."
+      description="Los botones TP, TSP, MR y Plan de curso de la Ayuda."
       actions={
         <Button
           Icon={Plus}
@@ -326,10 +326,7 @@ function Mistakes() {
 export default function HelpEditor() {
   return (
     <>
-      <SectionTitle
-        title="Ayuda y preguntas"
-        description="Todo lo que sale en la pestaña Ayuda, menos el armador de correo, que se arma solo con las carreras y el cronograma."
-      />
+      <SectionTitle title="Ayuda y preguntas" description="Lo que sale en la pestaña Ayuda. El armador de correo se arma solo." />
       <div className="space-y-5">
         <Concepts />
         <Faq />

@@ -1,28 +1,40 @@
-// Directorio de asesores. Pensado para muchas carreras y asignaturas: buscador, selector de carrera
-// y de semestre, y una lista compacta por semestre.
+// Directorio de asesores: uno por fila, con los códigos que da en el sitio y su correo.
+// Un solo buscador por nombre, correo, código o asignatura.
 import { useMemo, useState } from 'react';
-import { Building2, Globe, Users } from 'lucide-react';
-import type { Career, SemesterGroup, Subject } from '../../shared/content';
+import { Building2, Users } from 'lucide-react';
+import type { Person, Subject } from '../../shared/content';
 import { useContent } from '../content/ContentContext';
-import { FilterPanel, fold, NoMatches, SearchField, SelectBox } from './FilterBar';
+import { fold, NoMatches, SearchField } from './FilterBar';
 import { CopyButton, EmailLink, SectionHeading, SubjectTag } from './ui';
 
-const ALL = 'todos';
+interface AdvisorEntry {
+  advisor: Person;
+  subjects: Subject[]; // una por código, ordenadas por código
+}
 
-function SubjectRow({ subject }: { subject: Subject }) {
-  const api = useContent();
-  const advisor = api.advisor(subject.advisor);
+function AdvisorRow({ entry, q }: { entry: AdvisorEntry; q: string }) {
+  const { advisor, subjects } = entry;
   return (
-    <li className="grid gap-x-4 gap-y-1.5 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:items-center">
-      <div className="flex min-w-0 items-start gap-3">
-        <SubjectTag code={subject.code} />
-        <div className="min-w-0">
-          <p className="text-sm font-bold leading-snug text-ink">{subject.name}</p>
-          <p className="text-sm text-slate-600">{advisor?.name ?? 'Asesor por confirmar'}</p>
-        </div>
+    <li className="grid gap-x-4 gap-y-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+      <div className="min-w-0">
+        <p className="text-sm font-bold leading-snug text-ink">{advisor.name}</p>
+        <ul className="mt-1.5 flex flex-wrap gap-1.5" aria-label={`Asignaturas de ${advisor.name}`}>
+          {subjects.map(s => (
+            <li
+              key={s.code}
+              title={s.name}
+              className={
+                q && (fold(s.code).includes(q) || fold(s.name).includes(q)) ? 'rounded-md ring-2 ring-brand-700 ring-offset-1' : undefined
+              }
+            >
+              <SubjectTag code={s.code} />
+              <span className="sr-only"> {s.name}</span>
+            </li>
+          ))}
+        </ul>
       </div>
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 pl-[3.25rem] sm:justify-end sm:pl-0">
-        {advisor?.email ? (
+      <div className="flex min-w-0 items-center sm:justify-end">
+        {advisor.email ? (
           <span className="flex min-w-0 items-center">
             <EmailLink email={advisor.email} className="text-sm" />
             <CopyButton text={advisor.email} />
@@ -30,87 +42,45 @@ function SubjectRow({ subject }: { subject: Subject }) {
         ) : (
           <span className="text-xs text-slate-500">Correo por confirmar en la Unidad Académica</span>
         )}
-        {advisor?.link && (
-          <a
-            href={advisor.link}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex min-h-11 items-center gap-1 text-sm font-bold text-brand-700 hover:underline"
-          >
-            <Globe className="h-4 w-4" aria-hidden="true" /> Sitio del asesor
-          </a>
-        )}
       </div>
     </li>
   );
 }
 
-function SemesterBlock({
-  career,
-  semester,
-  showCareer,
-  active,
-}: {
-  career: Career;
-  semester: SemesterGroup;
-  showCareer?: boolean;
-  active?: boolean;
-}) {
-  if (semester.subjects.length === 0) return null;
-  return (
-    <section className="overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
-      <h3 className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-slate-100 bg-slate-50 px-4 py-2.5 text-sm font-bold text-slate-700">
-        {showCareer && (
-          <span>
-            {career.short} ({career.id}),
-          </span>
-        )}
-        <span>{semester.label}</span>
-        {active && <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-bold text-blue-800">En curso</span>}
-        <span className="ml-auto text-xs font-normal tabular-nums text-slate-500">
-          {semester.subjects.length} {semester.subjects.length === 1 ? 'asignatura' : 'asignaturas'}
-        </span>
-      </h3>
-      <ul className="divide-y divide-slate-100">
-        {semester.subjects.map(subject => (
-          <SubjectRow key={subject.code} subject={subject} />
-        ))}
-      </ul>
-    </section>
-  );
-}
+// "Prof. Elisa Mora" se ordena por "Elisa Mora".
+const sortName = (name: string) => name.replace(/^((prof|profa|ing|lic|msc|mgs|dr|dra|abg|econ)\.?\s+)+/i, '');
 
 export function Directory() {
   const api = useContent();
   const { careers, content } = api;
-  const [careerId, setCareerId] = useState(careers[0].id);
-  const career = api.career(careerId) ?? careers[0];
-  const [semesterId, setSemesterId] = useState(career.activeSemester);
   const [query, setQuery] = useState('');
   const q = fold(query.trim());
 
-  // Con búsqueda: todas las carreras y semestres. Coincide código, asignatura, asesor o correo.
-  const results = useMemo(() => {
-    if (!q) return [];
-    return careers
-      .flatMap(c =>
-        c.semesters.map(s => ({
-          career: c,
-          semester: {
-            ...s,
-            subjects: s.subjects.filter(sub => {
-              const advisor = api.advisor(sub.advisor);
-              return [sub.code, sub.name, advisor?.name ?? '', advisor?.email ?? ''].some(field => fold(field).includes(q));
-            }),
-          },
-        })),
-      )
-      .filter(r => r.semester.subjects.length > 0);
-  }, [q, careers, api]);
-  const found = results.reduce((n, r) => n + r.semester.subjects.length, 0);
+  // Cada asesor con las asignaturas que tiene asignadas en cualquier carrera y semestre.
+  const entries = useMemo(() => {
+    const byAdvisor = new Map<string, Map<string, Subject>>();
+    for (const c of careers)
+      for (const sem of c.semesters)
+        for (const sub of sem.subjects) {
+          if (!sub.advisor) continue;
+          const codes = byAdvisor.get(sub.advisor) ?? new Map<string, Subject>();
+          if (!codes.has(sub.code)) codes.set(sub.code, sub);
+          byAdvisor.set(sub.advisor, codes);
+        }
+    return content.advisors
+      .filter(a => byAdvisor.has(a.id))
+      .map(a => ({
+        advisor: a,
+        subjects: [...byAdvisor.get(a.id)!.values()].sort((x, y) => x.code.localeCompare(y.code, 'es', { numeric: true })),
+      }))
+      .sort((x, y) => sortName(x.advisor.name).localeCompare(sortName(y.advisor.name), 'es'));
+  }, [careers, content.advisors]);
 
-  const semesters = semesterId === ALL ? career.semesters : career.semesters.filter(s => s.id === semesterId);
-  const shown = semesters.length ? semesters : career.semesters.slice(0, 1);
+  const shown = q
+    ? entries.filter(({ advisor, subjects }) =>
+        [advisor.name, advisor.email ?? '', ...subjects.flatMap(s => [s.code, s.name])].some(field => fold(field).includes(q)),
+      )
+    : entries;
   const sedeTitle = content.site.sedeName.split(',')[0];
   const sedePlace = content.site.sedeName.split(',').slice(1).join(',').trim();
 
@@ -118,68 +88,31 @@ export function Directory() {
     <section className="mb-10">
       <SectionHeading Icon={Users} title="Directorio de asesores" />
 
-      <FilterPanel
-        dimLists={Boolean(q)}
-        search={<SearchField id="directorio-buscar" value={query} onChange={setQuery} placeholder="Asignatura, código o asesor" />}
-      >
-        <SelectBox
-          label="Carrera"
-          value={career.id}
-          onChange={id => {
-            const next = api.career(id);
-            setCareerId(id);
-            setSemesterId(next?.activeSemester ?? ALL);
-            setQuery('');
-          }}
-          options={careers.map(c => ({ value: c.id, label: `${c.short} (${c.id})` }))}
-        />
-        <SelectBox
-          label="Semestre"
-          value={semesterId}
-          onChange={v => {
-            setSemesterId(v);
-            setQuery('');
-          }}
-          options={[
-            ...career.semesters.map(s => ({
-              value: s.id,
-              label: s.label,
-              hint: s.id === career.activeSemester ? 'En curso' : undefined,
-            })),
-            { value: ALL, label: 'Todos los semestres' },
-          ]}
-        />
-      </FilterPanel>
+      <div className="mb-5 rounded-2xl bg-white p-3 ring-1 ring-slate-200 sm:p-4">
+        <SearchField id="directorio-buscar" value={query} onChange={setQuery} placeholder="Asesor, correo, código o asignatura" />
+      </div>
 
       <div className="space-y-4" aria-live="polite">
-        {q ? (
-          found === 0 ? (
-            <NoMatches query={query} hint="Prueba con el código de la asignatura o el apellido del asesor." onClear={() => setQuery('')} />
-          ) : (
-            <>
-              <p className="text-sm text-slate-600">
-                {found} {found === 1 ? 'resultado' : 'resultados'} en todas las carreras.
-              </p>
-              {results.map(r => (
-                <SemesterBlock
-                  key={`${r.career.id}-${r.semester.id}`}
-                  career={r.career}
-                  semester={r.semester}
-                  showCareer
-                  active={r.semester.id === r.career.activeSemester}
-                />
-              ))}
-            </>
-          )
+        {q && shown.length === 0 ? (
+          <NoMatches query={query} hint="Prueba con el código de la asignatura o el apellido del asesor." onClear={() => setQuery('')} />
         ) : (
-          shown.map(s => (
-            <SemesterBlock key={`${career.id}-${s.id}`} career={career} semester={s} active={s.id === career.activeSemester} />
-          ))
-        )}
-        {!q && shown.every(s => s.subjects.length === 0) && (
-          <p className="rounded-2xl bg-white px-6 py-8 text-center text-sm text-slate-600 ring-1 ring-slate-200">
-            Este semestre todavía no tiene asignaturas cargadas.
-          </p>
+          <section className="overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
+            <h3 className="flex items-center gap-2 border-b border-slate-100 bg-slate-50 px-4 py-2.5 text-sm font-bold text-slate-700">
+              {q ? 'Resultados' : 'Asesores'}
+              <span className="ml-auto text-xs font-normal tabular-nums text-slate-500">
+                {shown.length} {shown.length === 1 ? 'asesor' : 'asesores'}
+              </span>
+            </h3>
+            {shown.length === 0 ? (
+              <p className="px-6 py-8 text-center text-sm text-slate-600">Todavía no hay asesores con asignaturas cargadas.</p>
+            ) : (
+              <ul className="divide-y divide-slate-100">
+                {shown.map(entry => (
+                  <AdvisorRow key={entry.advisor.id} entry={entry} q={q} />
+                ))}
+              </ul>
+            )}
+          </section>
         )}
 
         <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-white px-4 py-3 ring-1 ring-slate-200">

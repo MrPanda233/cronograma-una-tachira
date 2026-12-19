@@ -1,6 +1,6 @@
-# Cronograma de Entregas · Estudiantes C.L. Táchira
+# Portal Estudiantil Táchira
 
-Portal hecho por estudiantes, para estudiantes del Centro Local Táchira. **No es un sitio oficial** de la Universidad Nacional Abierta (UNA) ni del Centro Local Táchira.
+Portal hecho por estudiantes, para estudiantes del Táchira. **No es un sitio oficial** de la Universidad Nacional Abierta (UNA) ni del Centro Local Táchira.
 
 Por ahora reúne las carreras 281 (TSU Higiene y Seguridad Industrial) y 280 (Ingeniería Industrial): pensum por semestre, planes de curso, cronograma general, directorio de asesores y una sección de ayuda.
 

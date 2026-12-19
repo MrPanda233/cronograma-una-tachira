@@ -126,7 +126,7 @@ export default function Comments({ onError }: { onError: (err: unknown) => void 
     <>
       <SectionTitle
         title="Comentarios"
-        description="Ocultar lo quita de la vista y se puede deshacer. Eliminar borra el texto para siempre."
+        description="Ocultar se puede deshacer. Eliminar es para siempre."
         actions={
           <Button Icon={RefreshCw} busy={loading} onClick={() => void load()}>
             Actualizar
