@@ -10,19 +10,26 @@ export const EVAL_KIND_LABEL: Record<EvalKind, string> = {
 };
 
 // Colores de etiqueta disponibles. Las clases reales están en src/lib/colors.ts.
+// En el orden en que salen en el panel: por tono.
 export const COLOR_NAMES = [
   'slate',
-  'blue',
-  'emerald',
-  'teal',
-  'orange',
-  'purple',
+  'red',
   'rose',
-  'indigo',
-  'amber',
-  'cyan',
-  'lime',
   'pink',
+  'fuchsia',
+  'purple',
+  'violet',
+  'indigo',
+  'blue',
+  'sky',
+  'cyan',
+  'teal',
+  'emerald',
+  'green',
+  'lime',
+  'yellow',
+  'amber',
+  'orange',
 ] as const;
 export type ColorName = (typeof COLOR_NAMES)[number];
 

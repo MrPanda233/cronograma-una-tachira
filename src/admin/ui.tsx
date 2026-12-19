@@ -411,9 +411,18 @@ export function ColorPicker({
   className?: string;
 }) {
   const current = value ?? 'slate';
+  // Cerrado muestra solo el color actual: con muchas asignaturas abiertas la página no se alarga.
+  const [open, setOpen] = useState(false);
+  const listId = useId();
   return (
-    <fieldset className={className}>
-      <legend className="mb-1 flex items-center gap-2 text-sm font-bold text-slate-800">
+    <div className={className}>
+      <button
+        type="button"
+        onClick={() => setOpen(o => !o)}
+        aria-expanded={open}
+        aria-controls={listId}
+        className="flex min-h-11 w-full items-center gap-2 rounded-xl text-left text-sm font-bold text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+      >
         {label}
         <span
           className={`inline-flex min-w-11 justify-center rounded-md px-2 py-0.5 text-xs font-bold tabular-nums ring-1 ring-inset ${COLOR_CLASSES[current].tag}`}
@@ -421,8 +430,12 @@ export function ColorPicker({
           {preview || '¿?'}
         </span>
         <span className="text-xs font-normal text-slate-500">{COLOR_CLASSES[current].label}</span>
-      </legend>
-      <div className="flex flex-wrap gap-0.5">
+        <span className="ml-auto flex items-center gap-1 text-xs font-bold text-brand-700">
+          {open ? 'Listo' : 'Cambiar'}
+          <ChevronDown className={`h-4 w-4 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+        </span>
+      </button>
+      <div id={listId} role="group" aria-label={label} hidden={!open} className="mt-1 flex flex-wrap gap-0.5">
         {COLOR_NAMES.map(c => {
           const on = c === current;
           return (
@@ -444,8 +457,8 @@ export function ColorPicker({
           );
         })}
       </div>
-      {hint && <p className="mt-1 text-xs leading-relaxed text-slate-500">{hint}</p>}
-    </fieldset>
+      {hint && open && <p className="mt-1 text-xs leading-relaxed text-slate-500">{hint}</p>}
+    </div>
   );
 }
 
