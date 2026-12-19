@@ -59,14 +59,9 @@ export function Directory() {
   const api = useContent();
   const { careers, content } = api;
   const [query, setQuery] = useState('');
-  const [openIds, setOpenIds] = useState<Set<string>>(() => new Set());
-  const toggle = (id: string) =>
-    setOpenIds(prev => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  // Una carrera abierta a la vez: abrir otra cierra la anterior.
+  const [openId, setOpenId] = useState<string | null>(null);
+  const toggle = (id: string) => setOpenId(prev => (prev === id ? null : id));
   const q = fold(query.trim());
 
   // Cada asesor con su carga académica (Asesores en el panel) más lo que tenga asignado en las carreras del sitio.
@@ -140,7 +135,7 @@ export function Directory() {
         ) : (
           shownGroups.map(g => {
             // Al buscar se abren solas las carreras con resultados.
-            const isOpen = q ? true : openIds.has(g.id);
+            const isOpen = q ? true : openId === g.id;
             return (
               <section key={g.id} className="overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
                 <h3>
