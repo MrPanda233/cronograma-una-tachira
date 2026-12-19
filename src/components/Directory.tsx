@@ -1,4 +1,5 @@
-// Directorio de asesores: uno por fila, con toda su carga académica y su correo.
+// Directorio de asesores agrupado por carrera: en cada una, los asesores con los códigos que dan en ella.
+// Los códigos de la carga que no están en ninguna carrera del sitio van en "Otras asignaturas".
 // Un solo buscador por nombre, correo, código o asignatura.
 import { useMemo, useState } from 'react';
 import { Building2, Users } from 'lucide-react';
@@ -83,11 +84,32 @@ export function Directory() {
       .sort((x, y) => sortName(x.advisor.name).localeCompare(sortName(y.advisor.name), 'es'));
   }, [careers, content.advisors]);
 
-  const shown = q
-    ? entries.filter(({ advisor, subjects }) =>
+  const groups = useMemo(() => {
+    const placed = new Set<string>();
+    const byCareer = careers.map(c => {
+      const codes = new Set(c.semesters.flatMap(sem => sem.subjects.map(s => s.code)));
+      codes.forEach(code => placed.add(code));
+      return {
+        id: c.id,
+        title: `${c.name} (${c.id})`,
+        rows: entries.map(e => ({ ...e, subjects: e.subjects.filter(s => codes.has(s.code)) })).filter(e => e.subjects.length > 0),
+      };
+    });
+    const others = entries.map(e => ({ ...e, subjects: e.subjects.filter(s => !placed.has(s.code)) })).filter(e => e.subjects.length > 0);
+    return others.length ? [...byCareer, { id: 'otras', title: 'Otras asignaturas', rows: others }] : byCareer;
+  }, [careers, entries]);
+
+  // Al buscar se filtra con toda la carga del asesor, así sale en cada carrera donde da clases.
+  const matches = new Set(
+    entries
+      .filter(({ advisor, subjects }) =>
         [advisor.name, advisor.email ?? '', ...subjects.flatMap(s => [s.code, s.name])].some(field => fold(field).includes(q)),
       )
-    : entries;
+      .map(e => e.advisor.id),
+  );
+  const shownGroups = groups
+    .map(g => ({ ...g, rows: q ? g.rows.filter(r => matches.has(r.advisor.id)) : g.rows }))
+    .filter(g => g.rows.length > 0);
   const sedeTitle = content.site.sedeName.split(',')[0];
   const sedePlace = content.site.sedeName.split(',').slice(1).join(',').trim();
 
@@ -100,26 +122,28 @@ export function Directory() {
       </div>
 
       <div className="space-y-4" aria-live="polite">
-        {q && shown.length === 0 ? (
+        {q && shownGroups.length === 0 ? (
           <NoMatches query={query} hint="Prueba con el código de la asignatura o el apellido del asesor." onClear={() => setQuery('')} />
+        ) : shownGroups.length === 0 ? (
+          <p className="rounded-2xl bg-white px-6 py-8 text-center text-sm text-slate-600 ring-1 ring-slate-200">
+            Todavía no hay asesores con asignaturas cargadas.
+          </p>
         ) : (
-          <section className="overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
-            <h3 className="flex items-center gap-2 border-b border-slate-100 bg-slate-50 px-4 py-2.5 text-sm font-bold text-slate-700">
-              {q ? 'Resultados' : 'Asesores'}
-              <span className="ml-auto text-xs font-normal tabular-nums text-slate-500">
-                {shown.length} {shown.length === 1 ? 'asesor' : 'asesores'}
-              </span>
-            </h3>
-            {shown.length === 0 ? (
-              <p className="px-6 py-8 text-center text-sm text-slate-600">Todavía no hay asesores con asignaturas cargadas.</p>
-            ) : (
+          shownGroups.map(g => (
+            <section key={g.id} className="overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
+              <h3 className="flex items-center gap-2 border-b border-slate-100 bg-slate-50 px-4 py-2.5 text-sm font-bold text-slate-700">
+                {g.title}
+                <span className="ml-auto shrink-0 text-xs font-normal tabular-nums text-slate-500">
+                  {g.rows.length} {g.rows.length === 1 ? 'asesor' : 'asesores'}
+                </span>
+              </h3>
               <ul className="divide-y divide-slate-100">
-                {shown.map(entry => (
+                {g.rows.map(entry => (
                   <AdvisorRow key={entry.advisor.id} entry={entry} q={q} />
                 ))}
               </ul>
-            )}
-          </section>
+            </section>
+          ))
         )}
 
         <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-white px-4 py-3 ring-1 ring-slate-200">
