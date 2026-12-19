@@ -932,15 +932,7 @@ function CareerEditor({ index }: { index: number }) {
         </div>
       </Panel>
 
-      <Panel
-        title="Semestres y asignaturas"
-        description="Toca un semestre para ver y editar sus asignaturas."
-        actions={
-          <Button Icon={Plus} onClick={addSemester}>
-            Agregar semestre
-          </Button>
-        }
-      >
+      <Panel title="Semestres y asignaturas" description="Toca un semestre para ver y editar sus asignaturas.">
         <ul className="space-y-2">
           {career.semesters.map((_, i) => (
             <SemesterBlock
@@ -952,14 +944,18 @@ function CareerEditor({ index }: { index: number }) {
             />
           ))}
         </ul>
-        {/* Los mismos botones abajo, para no tener que volver arriba con listas largas. */}
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
-          <Button tone="secondary" Icon={Plus} onClick={addSemester}>
+        {/* Abajo, donde aparece el semestre nuevo. */}
+        <div
+          className={`flex flex-wrap items-center justify-between gap-2 ${career.semesters.length ? 'mt-3 border-t border-slate-100 pt-3' : ''}`}
+        >
+          <Button Icon={Plus} onClick={addSemester}>
             Agregar semestre
           </Button>
-          <Button tone="ghost" Icon={ArrowUp} onClick={goUp}>
-            Subir
-          </Button>
+          {career.semesters.length > 2 && (
+            <Button tone="ghost" Icon={ArrowUp} onClick={goUp}>
+              Subir
+            </Button>
+          )}
         </div>
       </Panel>
     </div>

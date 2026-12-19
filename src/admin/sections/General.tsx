@@ -237,6 +237,20 @@ export default function General() {
               maxLength={160}
             />
             <Text
+              label="Renglón bajo el título (opcional)"
+              className="sm:col-span-2"
+              value={site.lapsoLine ?? ''}
+              onChange={v =>
+                update(d => {
+                  if (v) d.site.lapsoLine = v;
+                  else delete d.site.lapsoLine;
+                })
+              }
+              maxLength={80}
+              placeholder="Lapso {lapso}"
+              hint={`{lapso} se cambia solo por el lapso en curso (hoy ${autoLapsoId(draft)}).`}
+            />
+            <Text
               label="Renglón de carreras (opcional)"
               className="sm:col-span-2"
               value={site.careersLine ?? ''}

@@ -156,6 +156,7 @@ export interface SiteContent {
     footer: string;
     showPast: boolean; // lista "Ver entregas pasadas" en el sitio
     careersLine?: string; // renglón de carreras bajo la frase; vacío = se arma solo con las carreras
+    lapsoLine?: string; // renglón bajo el título; {lapso} se cambia por el lapso en curso. Vacío = "Lapso {lapso}"
   };
   colors: Record<string, ColorName>;
   careers: Career[];
@@ -558,6 +559,9 @@ export function validateContent(value: unknown): SiteContent {
       showPast: site.showPast !== false,
       ...(text(site.careersLine, 'Renglón de carreras', 160, { optional: true })
         ? { careersLine: text(site.careersLine, 'Renglón de carreras', 160) }
+        : {}),
+      ...(text(site.lapsoLine, 'Renglón del lapso', 80, { optional: true })
+        ? { lapsoLine: text(site.lapsoLine, 'Renglón del lapso', 80) }
         : {}),
     },
     colors: {},

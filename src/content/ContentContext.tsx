@@ -43,7 +43,6 @@ export interface ContentApi {
   lapsos: LapsoRange[]; // del más nuevo al más viejo
   missing: { career: string; code: string; name: string }[];
   color: (code: string) => { tag: string; border: string };
-  semesterLabel: string | null; // semestre en curso, si todas las carreras van por el mismo
 }
 
 export function buildApi(saved: SiteContent): ContentApi {
@@ -77,9 +76,6 @@ export function buildApi(saved: SiteContent): ContentApi {
       .map(s => ({ career: c.id, code: s.code, name: s.name })),
   );
 
-  const labels = new Set(content.careers.map(c => c.semesters.find(s => s.id === c.activeSemester)?.label));
-  const semesterLabel = labels.size === 1 ? ([...labels][0] ?? null) : null;
-
   return {
     content,
     careers: content.careers,
@@ -94,7 +90,6 @@ export function buildApi(saved: SiteContent): ContentApi {
       const name = content.colors[code];
       return name ? COLOR_CLASSES[name] : DEFAULT_COLOR;
     },
-    semesterLabel,
   };
 }
 

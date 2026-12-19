@@ -254,8 +254,7 @@ export default function App() {
               <GraduationCap className="mx-auto mb-3 h-9 w-9 text-blue-100" strokeWidth={1.75} aria-hidden="true" />
               <h1 className="text-balance text-[1.75rem] font-extrabold leading-tight tracking-tight sm:text-4xl">{content.site.title}</h1>
               <p className="mt-1 text-base font-bold text-blue-100 sm:text-lg">
-                Lapso {content.lapso.id}
-                {api.semesterLabel ? `, ${api.semesterLabel}` : ''}
+                {(content.site.lapsoLine?.trim() || 'Lapso {lapso}').replaceAll('{lapso}', content.lapso.id)}
               </p>
               <p className="mx-auto mt-3 max-w-xl text-balance text-sm text-blue-50 sm:text-base">{content.site.tagline}</p>
               <p className="mx-auto mt-1 max-w-xl text-balance text-xs text-blue-100/90 sm:text-sm">{careerLine}</p>
