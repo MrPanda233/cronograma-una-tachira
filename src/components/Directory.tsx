@@ -2,11 +2,12 @@
 // Los códigos de la carga que no están en ninguna carrera del sitio van en "Otras asignaturas".
 // Un solo buscador por nombre, correo, código o asignatura.
 import { useMemo, useState } from 'react';
-import { Building2, Users } from 'lucide-react';
+import { AnimatePresence, m } from 'motion/react';
+import { Building2, ChevronDown, Users } from 'lucide-react';
 import type { Person } from '../../shared/content';
 import { useContent } from '../content/ContentContext';
 import { fold, NoMatches, SearchField } from './FilterBar';
-import { CopyButton, EmailLink, SectionHeading, SubjectTag } from './ui';
+import { CopyButton, EASE_OUT, EmailLink, SectionHeading, SubjectTag } from './ui';
 
 interface AdvisorEntry {
   advisor: Person;
@@ -20,7 +21,7 @@ function AdvisorRow({ entry, q }: { entry: AdvisorEntry; q: string }) {
     <li className="grid gap-x-4 gap-y-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
       <div className="min-w-0">
         <p className="text-sm font-bold leading-snug text-ink">{advisor.name}</p>
-        <ul className="mt-1.5 flex flex-wrap gap-1.5" aria-label={`Asignaturas de ${advisor.name}`}>
+        <ul className="mt-1.5 flex max-w-xl flex-wrap gap-1.5" aria-label={`Asignaturas de ${advisor.name}`}>
           {subjects.map(s => (
             <li
               key={s.code}
@@ -58,6 +59,14 @@ export function Directory() {
   const api = useContent();
   const { careers, content } = api;
   const [query, setQuery] = useState('');
+  const [openIds, setOpenIds] = useState<Set<string>>(() => new Set());
+  const toggle = (id: string) =>
+    setOpenIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   const q = fold(query.trim());
 
   // Cada asesor con su carga académica (Asesores en el panel) más lo que tenga asignado en las carreras del sitio.
@@ -129,21 +138,55 @@ export function Directory() {
             Todavía no hay asesores con asignaturas cargadas.
           </p>
         ) : (
-          shownGroups.map(g => (
-            <section key={g.id} className="overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
-              <h3 className="flex items-center gap-2 border-b border-slate-100 bg-slate-50 px-4 py-2.5 text-sm font-bold text-slate-700">
-                {g.title}
-                <span className="ml-auto shrink-0 text-xs font-normal tabular-nums text-slate-500">
-                  {g.rows.length} {g.rows.length === 1 ? 'asesor' : 'asesores'}
-                </span>
-              </h3>
-              <ul className="divide-y divide-slate-100">
-                {g.rows.map(entry => (
-                  <AdvisorRow key={entry.advisor.id} entry={entry} q={q} />
-                ))}
-              </ul>
-            </section>
-          ))
+          shownGroups.map(g => {
+            // Al buscar se abren solas las carreras con resultados.
+            const isOpen = q ? true : openIds.has(g.id);
+            return (
+              <section key={g.id} className="overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
+                <h3>
+                  <button
+                    type="button"
+                    onClick={() => !q && toggle(g.id)}
+                    aria-expanded={isOpen}
+                    className={`flex min-h-12 w-full items-center gap-3 px-4 py-2.5 text-left text-sm font-bold text-slate-700 transition-colors ${
+                      isOpen ? 'border-b border-slate-100 bg-slate-50' : 'hover:bg-blue-50/60'
+                    }`}
+                  >
+                    <span className="min-w-0 flex-1">{g.title}</span>
+                    <span className="shrink-0 text-xs font-normal tabular-nums text-slate-500">
+                      {g.rows.length} {g.rows.length === 1 ? 'asesor' : 'asesores'}
+                    </span>
+                    {!q && (
+                      <m.span
+                        animate={{ rotate: isOpen ? 180 : 0 }}
+                        transition={{ duration: 0.2, ease: EASE_OUT }}
+                        className="shrink-0 text-slate-500"
+                      >
+                        <ChevronDown className="h-5 w-5" aria-hidden="true" />
+                      </m.span>
+                    )}
+                  </button>
+                </h3>
+                <AnimatePresence initial={false}>
+                  {isOpen && (
+                    <m.div
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: 'auto', opacity: 1 }}
+                      exit={{ height: 0, opacity: 0, transition: { duration: 0.14 } }}
+                      transition={{ duration: 0.24, ease: EASE_OUT }}
+                      className="overflow-hidden"
+                    >
+                      <ul className="divide-y divide-slate-100">
+                        {g.rows.map(entry => (
+                          <AdvisorRow key={entry.advisor.id} entry={entry} q={q} />
+                        ))}
+                      </ul>
+                    </m.div>
+                  )}
+                </AnimatePresence>
+              </section>
+            );
+          })
         )}
 
         <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-white px-4 py-3 ring-1 ring-slate-200">
